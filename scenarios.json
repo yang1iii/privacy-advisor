@@ -1,0 +1,236 @@
+{
+  "caseStudy": {
+    "title": "Case study: LumaMart (hypothetical online marketplace)",
+    "description": "LumaMart is a fictional online marketplace with about 2 million customers in the U.S. (including California) and the EU, and about 40,000 third-party merchants. Its main data flows are purchasing-trend analysis, personalized recommendations, data sharing with advertising partners, and card payments.",
+    "company": {
+      "co_name": "LumaMart (hypothetical)",
+      "co_jur": ["eu", "ca", "us_other"],
+      "co_ccpa": "yes",
+      "co_kids": "no"
+    },
+    "flows": ["trends", "recs", "partners", "payments"]
+  },
+
+  "templates": {
+    "trends": {
+      "name": "Purchasing-trend analysis & merchant sales dashboards",
+      "summary": "Weekly sales trends by category and region for internal teams, plus a sales dashboard for each merchant.",
+      "answers": {
+        "data": ["purchase", "quasi_id", "direct_id"],
+        "individual_needed": "no",
+        "dimensionality": "high",
+        "data_location": "central",
+        "n": 2000000,
+        "purpose": ["analytics", "stats_release"],
+        "queries": "periodic",
+        "individual_decisions": "no",
+        "recipients": ["internal_broad", "merchants"],
+        "user_trust": "trusted",
+        "recipient_controls": "contract",
+        "legal_basis": "notice",
+        "sells_shares": "no",
+        "retention": "undefined",
+        "cross_border": "no",
+        "accuracy": "high",
+        "budget": "medium",
+        "expertise": "some",
+        "small_groups": "yes"
+      }
+    },
+    "recs": {
+      "name": "Personalized product recommendations",
+      "summary": "A recommendation model trained on all customers' purchase and browsing histories, used to show each customer suggested products.",
+      "answers": {
+        "data": ["purchase", "browsing", "device_id", "direct_id"],
+        "individual_needed": "yes",
+        "dimensionality": "high",
+        "data_location": "central",
+        "n": 2000000,
+        "purpose": ["ml_training", "personalization"],
+        "queries": "periodic",
+        "individual_decisions": "no",
+        "recipients": ["internal_need"],
+        "user_trust": "partial",
+        "legal_basis": "notice",
+        "sells_shares": "no",
+        "retention": "undefined",
+        "cross_border": "yes",
+        "accuracy": "high",
+        "budget": "high",
+        "expertise": "some",
+        "small_groups": "no"
+      }
+    },
+    "partners": {
+      "name": "Sharing customer information with business partners (ad measurement)",
+      "summary": "Advertising partners want to know how many people who saw their ads bought on LumaMart, and want customer lists for co-marketing.",
+      "answers": {
+        "data": ["direct_id", "purchase", "device_id"],
+        "individual_needed": "no",
+        "dimensionality": "high",
+        "data_location": "partner",
+        "n": 2000000,
+        "purpose": ["joint", "marketing"],
+        "queries": "periodic",
+        "individual_decisions": "no",
+        "recipients": ["advertisers", "partners"],
+        "user_trust": "partial",
+        "recipient_controls": "contract",
+        "legal_basis": "notice",
+        "sells_shares": "unsure",
+        "retention": "undefined",
+        "cross_border": "yes",
+        "accuracy": "moderate",
+        "budget": "medium",
+        "expertise": "some",
+        "small_groups": "no"
+      }
+    },
+    "payments": {
+      "name": "Card payment processing",
+      "summary": "Customers pay by card at checkout; cards can be saved for repeat purchases; a fraud screen runs on each order.",
+      "answers": {
+        "data": ["card", "direct_id"],
+        "individual_needed": "yes",
+        "dimensionality": "low",
+        "data_location": "central",
+        "n": 2000000,
+        "purpose": ["ops"],
+        "queries": "one_time",
+        "individual_decisions": "yes",
+        "recipients": ["processor", "internal_need"],
+        "user_trust": "trusted",
+        "legal_basis": "contract",
+        "sells_shares": "no",
+        "retention": "defined",
+        "cross_border": "yes",
+        "accuracy": "exact",
+        "budget": "medium",
+        "expertise": "some",
+        "small_groups": "no"
+      }
+    },
+    "open_dataset": {
+      "name": "Publish an open research dataset of orders",
+      "summary": "Release order-level data so academics can study shopping behavior.",
+      "answers": {
+        "data": ["purchase", "quasi_id"],
+        "individual_needed": "yes",
+        "dimensionality": "high",
+        "data_location": "central",
+        "n": 2000000,
+        "purpose": ["record_release"],
+        "queries": "one_time",
+        "individual_decisions": "no",
+        "recipients": ["public"],
+        "user_trust": "trusted",
+        "recipient_controls": "none",
+        "legal_basis": "notice",
+        "sells_shares": "no",
+        "retention": "defined",
+        "cross_border": "no",
+        "accuracy": "moderate",
+        "budget": "medium",
+        "expertise": "some",
+        "small_groups": "no"
+      }
+    },
+    "research_extract": {
+      "name": "Share a small extract with a university partner",
+      "summary": "A contract-bound research partner asks for a customer-level table with age band, ZIP, region and total spend.",
+      "answers": {
+        "data": ["quasi_id", "purchase"],
+        "individual_needed": "yes",
+        "dimensionality": "low",
+        "data_location": "central",
+        "n": 50000,
+        "purpose": ["record_release"],
+        "queries": "one_time",
+        "individual_decisions": "no",
+        "recipients": ["partners"],
+        "user_trust": "trusted",
+        "recipient_controls": "contract",
+        "legal_basis": "notice",
+        "sells_shares": "no",
+        "retention": "defined",
+        "cross_border": "no",
+        "accuracy": "moderate",
+        "budget": "low",
+        "expertise": "none",
+        "small_groups": "no"
+      }
+    },
+    "on_device": {
+      "name": "On-device search suggestions in the mobile app",
+      "summary": "Improve search autocomplete from what customers type in the app, without uploading their search history.",
+      "answers": {
+        "data": ["browsing", "device_id"],
+        "individual_needed": "no",
+        "dimensionality": "high",
+        "data_location": "device",
+        "n": 1500000,
+        "purpose": ["ml_training", "analytics"],
+        "queries": "periodic",
+        "individual_decisions": "no",
+        "recipients": ["internal_need"],
+        "user_trust": "untrusted",
+        "legal_basis": "consent",
+        "sells_shares": "no",
+        "retention": "defined",
+        "cross_border": "no",
+        "accuracy": "moderate",
+        "budget": "high",
+        "expertise": "expert",
+        "small_groups": "no"
+      }
+    },
+    "support": {
+      "name": "Customer-support account lookup",
+      "summary": "Support agents look up a customer's orders, address and delivery status to resolve tickets.",
+      "answers": {
+        "data": ["direct_id", "purchase", "location"],
+        "individual_needed": "yes",
+        "dimensionality": "low",
+        "data_location": "central",
+        "n": 2000000,
+        "purpose": ["ops"],
+        "queries": "interactive",
+        "individual_decisions": "no",
+        "recipients": ["internal_broad", "processor"],
+        "user_trust": "trusted",
+        "legal_basis": "contract",
+        "sells_shares": "no",
+        "retention": "undefined",
+        "cross_border": "no",
+        "accuracy": "exact",
+        "budget": "low",
+        "expertise": "none",
+        "small_groups": "no"
+      }
+    },
+    "kids": {
+      "name": "Kids' learning-toys store",
+      "summary": "A storefront for children's products where children under 13 can create wish lists.",
+      "answers": {
+        "data": ["children", "browsing", "direct_id"],
+        "individual_needed": "yes",
+        "dimensionality": "low",
+        "data_location": "central",
+        "n": 20000,
+        "purpose": ["ops", "personalization"],
+        "queries": "periodic",
+        "individual_decisions": "no",
+        "recipients": ["internal_need"],
+        "user_trust": "partial",
+        "legal_basis": "none",
+        "sells_shares": "no",
+        "retention": "undefined",
+        "cross_border": "no",
+        "accuracy": "high",
+        "budget": "low",
+        "expertise": "none",
+        "small_groups": "no"
+      }
+    }
+  }
+}

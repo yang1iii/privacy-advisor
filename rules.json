@@ -1,0 +1,735 @@
+{
+  "version": "1.0",
+  "title": "E-Commerce Privacy Decision-Making Tool",
+
+  "sections": {
+    "A": "Data",
+    "B": "Purpose & output",
+    "C": "Recipients & trust",
+    "D": "Law & policy",
+    "E": "Practical constraints"
+  },
+
+  "layers": {
+    "1": { "name": "Layer 1 · Legal & policy baseline", "short": "Legal baseline", "desc": "Obligations every flow needs, whatever the technology: lawful basis, minimization, retention, contracts." },
+    "2": { "name": "Layer 2 · Protect data at rest, in transit and in use", "short": "Protect the data", "desc": "Controls that stop outsiders and insiders from reading the raw data the company holds." },
+    "3": { "name": "Layer 3 · Protect outputs that leave the company", "short": "Protect the outputs", "desc": "Controls on what can be learned from statistics, models, shared records and joint computations." }
+  },
+
+  "companyQuestions": [
+    { "id": "co_name", "type": "text", "label": "Company name", "help": "Used only to label the report.", "default": "" },
+    { "id": "co_jur", "type": "multi", "label": "Where are your customers?", "help": "Jurisdiction decides which laws apply. GDPR applies when the data subject is in the EU or the company is established in the EU (Lecture 18). CCPA/CPRA applies to businesses that meet its thresholds and handle California residents' data.",
+      "options": [
+        { "v": "eu", "l": "European Union / EEA (GDPR)" },
+        { "v": "ca", "l": "California (CCPA / CPRA)" },
+        { "v": "us_other", "l": "Other U.S. states" },
+        { "v": "other", "l": "Elsewhere" }
+      ], "default": ["eu", "ca", "us_other"] },
+    { "id": "co_ccpa", "type": "single", "label": "Does the company meet a CCPA threshold?", "help": "CCPA/CPRA applies if annual gross revenue is above $25M (inflation-adjusted to about $26.6M from 2025), OR you buy, sell or share personal information of 100,000+ California consumers or households, OR 50%+ of revenue comes from selling or sharing personal information.",
+      "options": [ { "v": "yes", "l": "Yes" }, { "v": "no", "l": "No" }, { "v": "unsure", "l": "Not sure" } ],
+      "default": "yes", "showIf": { "q": "co_jur", "has": "ca" } },
+    { "id": "co_kids", "type": "single", "label": "Does the site serve, or knowingly collect data from, children under 13?", "help": "COPPA adds verifiable parental consent and limits on collection for children under 13 (Lecture 18).",
+      "options": [ { "v": "yes", "l": "Yes" }, { "v": "no", "l": "No" } ], "default": "no" }
+  ],
+
+  "flowQuestions": [
+    { "id": "data", "section": "A", "type": "multi", "label": "What information does this flow collect, store or share?",
+      "help": "Different information needs different protection. Direct identifiers name a person; quasi-identifiers (ZIP, birth date, gender) identify 87% of Americans when combined (Sweeney, Lecture 2); long purchase or browsing histories are unique like a fingerprint (Netflix, AOL; Lectures 3 and 5).",
+      "options": [
+        { "v": "direct_id", "l": "Direct identifiers", "hint": "name, email, phone, street address, account ID" },
+        { "v": "quasi_id", "l": "Quasi-identifiers", "hint": "ZIP code, age / birth date, gender" },
+        { "v": "card", "l": "Payment card data", "hint": "card number (PAN), expiry, CVV" },
+        { "v": "financial", "l": "Other financial data", "hint": "bank account, credit, income" },
+        { "v": "location", "l": "Precise location", "hint": "GPS, delivery tracking, store visits" },
+        { "v": "purchase", "l": "Purchase history", "hint": "orders, baskets, returns" },
+        { "v": "browsing", "l": "Browsing & search behavior", "hint": "clickstream, searches, views" },
+        { "v": "device_id", "l": "Device & online identifiers", "hint": "cookies, IP address, ad IDs" },
+        { "v": "sensitive", "l": "Sensitive categories", "hint": "health, religion, sexuality, often inferred from purchases" },
+        { "v": "children", "l": "Children's data (under 13)" },
+        { "v": "biometric", "l": "Biometric data", "hint": "face, voice, fingerprint" },
+        { "v": "aggregate", "l": "Only aggregate statistics", "hint": "counts or totals, no rows about people" },
+        { "v": "model", "l": "A trained model or model updates" }
+      ], "default": [] },
+    { "id": "individual_needed", "section": "A", "type": "single", "label": "Does the purpose really need data about individual people?",
+      "help": "If aggregates are enough, the safest data is data you never collect at row level (data minimization).",
+      "options": [
+        { "v": "yes", "l": "Yes, we must act on individual records", "hint": "e.g. charge this card, ship this order" },
+        { "v": "no", "l": "No, aggregates or trends are enough" },
+        { "v": "unsure", "l": "Not sure" }
+      ], "default": "yes" },
+    { "id": "dimensionality", "section": "A", "type": "single", "label": "How many attributes does each person's record have?",
+      "help": "Sparse, high-dimensional, long-tailed data (purchase histories, clickstreams) makes people unique and defeats k-anonymity (Netflix: 8 ratings identify 99% of users, Lecture 3).",
+      "options": [
+        { "v": "low", "l": "Few attributes", "hint": "a handful of columns, e.g. ZIP, age band, total spend" },
+        { "v": "high", "l": "Many attributes / long histories", "hint": "item-level purchases, clickstreams, search logs" }
+      ], "default": "low" },
+    { "id": "data_location", "section": "A", "type": "single", "label": "Where is the data generated or held?",
+      "help": "Decides whether the company can be the trusted curator (central DP), or whether protection must happen before data leaves the device (local DP, federated learning) or across companies (MPC, PSI).",
+      "options": [
+        { "v": "central", "l": "On our servers / data warehouse" },
+        { "v": "device", "l": "On customers' devices (app or browser)" },
+        { "v": "partner", "l": "Split between us and another organization" }
+      ], "default": "central" },
+    { "id": "n", "section": "A", "type": "number", "label": "About how many distinct customers are in this flow?",
+      "help": "Used to size δ (it must be much smaller than 1/n) and to judge whether DP noise or local DP is affordable. Larger populations give better accuracy for the same ε.",
+      "default": 100000, "min": 1 },
+
+    { "id": "purpose", "section": "B", "type": "multi", "label": "What does this flow do with the data?",
+      "help": "The output determines the threat. DP is great for aggregates and bad for individual-level tasks such as personalization (Lecture 1, 6). Joint analysis with another company is the setting for MPC (Lecture 13).",
+      "options": [
+        { "v": "ops", "l": "Operational processing", "hint": "charge a card, ship an order, run an account" },
+        { "v": "analytics", "l": "Internal analytics & dashboards" },
+        { "v": "stats_release", "l": "Give aggregate statistics to outsiders", "hint": "merchant dashboards, partner reports, public stats" },
+        { "v": "record_release", "l": "Share or publish record-level data", "hint": "one row per customer or order" },
+        { "v": "ml_training", "l": "Train a machine-learning model", "hint": "recommendations, fraud, forecasting" },
+        { "v": "personalization", "l": "Personalize each customer's experience" },
+        { "v": "marketing", "l": "Targeted marketing or advertising" },
+        { "v": "joint", "l": "Joint analysis with another company", "hint": "match customer lists, measure ad conversions" }
+      ], "default": [] },
+    { "id": "queries", "section": "B", "type": "single", "label": "How often are results produced?",
+      "help": "Every answer leaks a little. Answering too many queries too accurately allows reconstruction (Dinur–Nissim; Census 2010; Diffix; Lectures 4 and 9). This drives the privacy-budget design.",
+      "options": [
+        { "v": "one_time", "l": "One-time release" },
+        { "v": "periodic", "l": "A fixed set of reports on a schedule", "hint": "e.g. weekly dashboard" },
+        { "v": "interactive", "l": "Ad-hoc / interactive queries", "hint": "analysts or partners query freely" }
+      ], "default": "one_time" },
+    { "id": "individual_decisions", "section": "B", "type": "single", "label": "Is the output used to make decisions about a specific person?",
+      "help": "e.g. fraud blocking, personalized pricing, credit limits. Such outputs are not 'statistical results' under GDPR Recital 162, and DP cannot be used for them.",
+      "options": [ { "v": "yes", "l": "Yes" }, { "v": "no", "l": "No" } ], "default": "no" },
+
+    { "id": "recipients", "section": "C", "type": "multi", "label": "Who can access the raw data or receive the output?",
+      "help": "Protection must match who sees what. Insider misuse is a real threat (Uber's internal tool, Lecture 8). Data that leaves the company can be linked to outside datasets (Lecture 3).",
+      "options": [
+        { "v": "internal_need", "l": "A small internal team with a need to know" },
+        { "v": "internal_broad", "l": "Many employees / analysts across teams" },
+        { "v": "processor", "l": "A vendor acting on our behalf", "hint": "cloud, payment processor, email service" },
+        { "v": "merchants", "l": "Merchants / sellers on the platform" },
+        { "v": "advertisers", "l": "Advertisers or ad-tech partners" },
+        { "v": "partners", "l": "Business or research partners", "hint": "independent organizations" },
+        { "v": "public", "l": "The public" }
+      ], "default": ["internal_need"] },
+    { "id": "user_trust", "section": "C", "type": "single", "label": "Do customers trust the platform itself to hold this raw data?",
+      "help": "Central DP needs a trusted curator. If customers (or regulators) would not accept the company seeing raw values, noise or computation must happen on the device: local DP or federated learning (Lecture 8).",
+      "options": [
+        { "v": "trusted", "l": "Yes, it is expected that we hold it" },
+        { "v": "partial", "l": "Partly: they accept collection but not broad use" },
+        { "v": "untrusted", "l": "No: customers expect it never leaves their device" }
+      ], "default": "trusted" },
+    { "id": "recipient_controls", "section": "C", "type": "single", "label": "Are outside recipients bound by a contract?",
+      "help": "A contract that limits purpose, bans re-identification and allows audits reduces risk but cannot stop a breach or a determined attacker.",
+      "options": [
+        { "v": "contract", "l": "Yes: purpose limits, no re-identification, audits" },
+        { "v": "none", "l": "No / weak / recipients are the public" }
+      ], "default": "contract", "showIf": { "q": "_external", "eq": true } },
+
+    { "id": "legal_basis", "section": "D", "type": "single", "label": "On what basis do you use the data for this purpose?",
+      "help": "GDPR Art. 6 requires a lawful basis for each purpose. Consent must be specific and in plain language (cf. ADPPA consent-request text, Lecture 19).",
+      "options": [
+        { "v": "contract", "l": "Necessary to deliver what the customer ordered" },
+        { "v": "consent", "l": "Specific opt-in consent for this purpose" },
+        { "v": "notice", "l": "Only mentioned in the general privacy notice" },
+        { "v": "none", "l": "No notice or consent yet" },
+        { "v": "unsure", "l": "Not sure" }
+      ], "default": "notice" },
+    { "id": "sells_shares", "section": "D", "type": "single", "label": "Is personal data exchanged for value, or used for cross-context behavioral advertising?",
+      "help": "Under CCPA/CPRA this is a 'sale' or 'sharing', which requires a 'Do Not Sell or Share' opt-out and honoring Global Privacy Control signals.",
+      "options": [ { "v": "yes", "l": "Yes" }, { "v": "no", "l": "No" }, { "v": "unsure", "l": "Not sure" } ],
+      "default": "no", "showIf": { "q": "_ccpa", "eq": true } },
+    { "id": "retention", "section": "D", "type": "single", "label": "Is there a defined retention period after which the data is deleted?",
+      "help": "Data you no longer hold cannot be breached, subpoenaed, or misused. GDPR storage limitation (Art. 5(1)(e)) and CPRA require retention limits.",
+      "options": [ { "v": "defined", "l": "Yes, defined and enforced" }, { "v": "undefined", "l": "No / kept indefinitely" } ], "default": "undefined" },
+    { "id": "cross_border", "section": "D", "type": "single", "label": "Does EU personal data in this flow leave the EU?",
+      "help": "GDPR Chapter V: transfers need an adequacy decision (e.g. EU–U.S. Data Privacy Framework for certified companies) or Standard Contractual Clauses.",
+      "options": [ { "v": "yes", "l": "Yes" }, { "v": "no", "l": "No" } ], "default": "no", "showIf": { "q": "co_jur", "has": "eu" } },
+
+    { "id": "accuracy", "section": "E", "type": "single", "label": "How accurate must the result be?",
+      "help": "DP trades privacy for accuracy (Laplace error ≈ ln(1/β)·Δf/ε, Lecture 7). Operational tasks need exact values and cannot use noise.",
+      "options": [
+        { "v": "exact", "l": "Exact", "hint": "billing, refunds, fraud, legal records" },
+        { "v": "high", "l": "High", "hint": "business KPIs within a few percent" },
+        { "v": "moderate", "l": "Moderate", "hint": "trends and rankings" }
+      ], "default": "high" },
+    { "id": "budget", "section": "E", "type": "single", "label": "Implementation budget for this flow",
+      "options": [ { "v": "low", "l": "Low" }, { "v": "medium", "l": "Medium" }, { "v": "high", "l": "High" } ], "default": "medium" },
+    { "id": "expertise", "section": "E", "type": "single", "label": "In-house privacy / cryptography expertise",
+      "help": "Advanced tools (MPC, FL, custom DP) need specialists. With little expertise, prefer vetted libraries and vendors, but verify their claims (Diffix, Lecture 4).",
+      "options": [
+        { "v": "none", "l": "None: general engineers only" },
+        { "v": "some", "l": "Some: a security / privacy engineer" },
+        { "v": "expert", "l": "Strong: DP or cryptography specialists" }
+      ], "default": "some" },
+    { "id": "small_groups", "section": "E", "type": "single", "label": "Are results broken down to small groups?",
+      "help": "e.g. a small merchant with 20 sales, a rare demographic. DP noise has a fixed size, so it hurts small groups the most: a fairness issue.",
+      "options": [ { "v": "yes", "l": "Yes" }, { "v": "no", "l": "No" } ], "default": "no" }
+  ],
+
+  "technologies": {
+    "law_minimize": {
+      "name": "Data minimization & purpose limitation", "category": "Law & policy", "layer": 1,
+      "how": "Collect only fields needed for a stated purpose, use them only for that purpose, and aggregate or delete at the earliest point.",
+      "example": "A sales dashboard needs order totals per category per week, not customer names: aggregate in the pipeline and drop names before the warehouse.",
+      "protects": ["Every downstream risk shrinks: less to breach, subpoena, re-identify or misuse"],
+      "notProtects": ["Data that is still needed is not protected by minimization alone"],
+      "steps": ["List each field and the purpose that needs it; drop fields with no purpose.", "Generalize at collection (birth year instead of birth date, 3-digit ZIP instead of 5-digit) where precision is not needed.", "Block re-use for new purposes without a new review (purpose limitation)."],
+      "sources": ["GDPR Art. 5(1)(b)-(c)", "CPRA §1798.100(c)", "ADPPA §101 (proposed)", "Lecture 1, 19"]
+    },
+    "law_basis": {
+      "name": "Lawful basis, notice & consent", "category": "Law & policy", "layer": 1,
+      "how": "Each purpose has a documented legal basis (contract, consent, legitimate interest). Customers get a clear notice; where consent is the basis it is specific, informed, freely given and revocable.",
+      "example": "Charging a card relies on 'necessary for the contract'; using purchase history for ads relies on opt-in consent.",
+      "protects": ["Customers' autonomy and expectations", "Legal exposure for processing without a basis"],
+      "notProtects": ["Data once collected: consent does not stop breaches or re-identification", "Consent fatigue: long notices nobody reads give weak real protection"],
+      "steps": ["Map each purpose to a GDPR Art. 6 basis; record a legitimate-interest assessment where used.", "Write consent requests that name the purpose and the categories of data in plain language (cf. ADPPA consent-request requirements, Lecture 19).", "Make withdrawal as easy as giving consent; no pre-ticked boxes or dark patterns.", "Cookie / tracking identifiers in the EU need prior consent (ePrivacy Directive Art. 5(3))."],
+      "sources": ["GDPR Art. 6, 7, 13", "ePrivacy Directive Art. 5(3)", "CCPA notice at collection", "Lecture 17-19"]
+    },
+    "law_optout": {
+      "name": "Opt-out of sale / sharing (CCPA/CPRA)", "category": "Law & policy", "layer": 1,
+      "how": "California consumers may opt out of the sale of personal information and of 'sharing' for cross-context behavioral advertising, and may limit use of sensitive personal information.",
+      "example": "A 'Do Not Sell or Share My Personal Information' link; the browser's Global Privacy Control (GPC) signal is treated as an opt-out.",
+      "protects": ["Consumer control over data flowing to advertisers and data brokers"],
+      "notProtects": ["Customers who never opt out", "Data already disclosed before the opt-out"],
+      "steps": ["Add 'Do Not Sell or Share' and, if sensitive PI is used beyond what is necessary, 'Limit the Use of My Sensitive Personal Information' links.", "Honor GPC signals automatically (CCPA Regs §7025).", "Propagate opt-outs to every third party within the required period and stop sharing for that user.", "Sign third-party contracts that limit use to specified purposes."],
+      "sources": ["Cal. Civ. Code §1798.120, 1798.121, 1798.135", "CCPA Regulations §7025, §7026"]
+    },
+    "law_retention": {
+      "name": "Retention limits & deletion rights", "category": "Law & policy", "layer": 1,
+      "how": "Each dataset has a retention period and is deleted automatically after it; individual deletion requests are honored across systems, backups and derived data.",
+      "example": "Raw clickstream is kept 90 days, then only DP aggregates remain.",
+      "protects": ["Breach, subpoena and misuse exposure for old data", "GDPR Art. 17 / CCPA deletion rights"],
+      "notProtects": ["Copies already shared with third parties", "Models already trained on the data: retraining a non-DP model after a deletion enables a differencing attack (Lecture 17)"],
+      "steps": ["Set a retention period per dataset tied to its purpose; automate deletion.", "Build a deletion workflow that reaches warehouses, logs, backups and vendors.", "For ML models, prefer DP training so that one person's deletion does not leak through the before/after models; batch retraining within the legal deadline."],
+      "sources": ["GDPR Art. 5(1)(e), 17", "CCPA §1798.105", "COPPA 2025 amendments (written retention policy)", "Lecture 17"]
+    },
+    "law_contracts": {
+      "name": "Data processing & sharing agreements", "category": "Law & policy", "layer": 1,
+      "how": "Contracts bind vendors (processors / service providers) and partners (third parties): purpose limits, security duties, no re-identification, sub-processor control, audit rights, deletion at end; plus a transfer mechanism for EU data leaving the EU.",
+      "example": "GDPR Art. 28 DPA with the cloud provider; a data-sharing agreement with an advertiser forbidding re-identification and onward sale.",
+      "protects": ["Accountability and legal recourse when a recipient misuses data"],
+      "notProtects": ["A recipient that breaches the contract or gets hacked: the contract gives recourse, not prevention"],
+      "steps": ["Processors/service providers: Art. 28 DPA or CCPA service-provider contract.", "Third parties: purpose limitation, ban on re-identification and onward transfer, audit rights.", "EU transfers: EU–U.S. Data Privacy Framework (if the recipient is certified) or Standard Contractual Clauses plus a transfer impact assessment."],
+      "sources": ["GDPR Art. 28, 44-46", "Cal. Civ. Code §1798.100(d), 1798.140(ag)", "Lecture 18"]
+    },
+    "law_dpia": {
+      "name": "Privacy risk assessment (DPIA)", "category": "Law & policy", "layer": 1,
+      "how": "A documented assessment of necessity, risks to individuals and mitigations before high-risk processing starts.",
+      "example": "Before launching a recommender trained on all purchase histories, assess re-identification, sensitive inferences and fairness.",
+      "protects": ["Forces the risk questions to be asked before launch; evidence of accountability"],
+      "notProtects": ["No technical protection by itself: risks remain until the chosen controls are actually implemented"],
+      "steps": ["Describe the flow, purpose, data and recipients (this tool's answers are a good start).", "Assess necessity/proportionality and risks (re-identification, inference, breach, discrimination).", "Record chosen mitigations and residual risk; consult the DPO; revisit when the flow changes."],
+      "sources": ["GDPR Art. 35", "CPRA risk-assessment regulations"]
+    },
+    "law_coppa": {
+      "name": "Children's privacy (COPPA)", "category": "Law & policy", "layer": 1,
+      "how": "For children under 13: verifiable parental consent before collection, collect only what the activity needs, no conditioning participation on extra data, secure and delete.",
+      "example": "A kids' product line asks for a parent's verified consent and does not feed children's browsing into ad targeting.",
+      "protects": ["Children's data from collection and use without parental consent"],
+      "notProtects": ["Teens 13-17 (not covered by COPPA; some state laws and GDPR Art. 8 apply)"],
+      "steps": ["Obtain verifiable parental consent; under the 2025 amended rule, separate consent is needed to disclose to third parties (e.g. for targeted ads).", "Exclude under-13 data from behavioral advertising and from training general recommendation models.", "Keep a written data-retention policy and a written security program."],
+      "sources": ["COPPA, 15 U.S.C. §6501-6506; 16 CFR Part 312 (amended 2025)", "Lecture 18"]
+    },
+    "law_pci": {
+      "name": "PCI DSS compliance program", "category": "Law & policy", "layer": 1,
+      "how": "The card industry's security standard for any entity that stores, processes or transmits cardholder data. It is contractual (via card brands / acquirers), not a statute.",
+      "example": "An e-commerce site that uses the processor's hosted payment fields can qualify for the short SAQ A questionnaire.",
+      "protects": ["Card data from theft; liability for card fraud"],
+      "notProtects": ["Non-card personal data", "Compromise of the payment page script itself (needs PCI DSS v4.0 req. 6.4.3 / 11.6.1 script controls)"],
+      "steps": ["Minimize scope: let a PCI-compliant processor capture card data (hosted fields / redirect) so card numbers never touch your servers.", "Never store sensitive authentication data (CVV, PIN, full track) after authorization (req. 3.3).", "Render any stored PAN unreadable: tokenization, truncation or strong encryption (req. 3.5); strong crypto in transit (req. 4.2).", "Complete the right Self-Assessment Questionnaire or a QSA audit annually."],
+      "sources": ["PCI DSS v4.0.1", "Lecture 11"]
+    },
+    "crypto_transit": {
+      "name": "Encryption in transit (TLS)", "category": "Cryptography", "layer": 2,
+      "how": "Every connection (browser↔site, service↔service, company↔vendor) uses authenticated encryption, so an eavesdropper (Eve) sees only ciphertext. Public-key crypto sets up a fresh symmetric session key (Lectures 11-12).",
+      "example": "HTTPS with TLS 1.3 for checkout; mutual TLS between internal microservices.",
+      "protects": ["Eavesdropping and tampering on the network"],
+      "notProtects": ["Data at the endpoints: the server, the analyst and the recipient all see plaintext", "Anything learned from the output"],
+      "steps": ["TLS 1.2+ (prefer 1.3) everywhere, HSTS on all domains, no plaintext fallbacks.", "Mutual TLS or signed tokens between internal services.", "Automate certificate issuance and rotation."],
+      "sources": ["RFC 8446 (TLS 1.3)", "PCI DSS req. 4.2", "GDPR Art. 32", "Lecture 11-12"]
+    },
+    "crypto_rest": {
+      "name": "Encryption at rest & key management", "category": "Cryptography", "layer": 2,
+      "how": "Stored data is encrypted with strong symmetric encryption (e.g. AES-256-GCM). Security rests on the key, not the algorithm (Kerckhoffs's principle, Lecture 11), so key management is the real decision.",
+      "example": "Envelope encryption: each table has a data key; data keys are encrypted by a master key held in a cloud KMS or HSM.",
+      "protects": ["Stolen disks, backups and storage-level breaches"],
+      "notProtects": ["Anyone with legitimate (or stolen) application access: the database decrypts for them", "Outputs and statistics derived from the data"],
+      "steps": ["AES-256-GCM (or the cloud provider's default) on databases, object storage and backups.", "Keys live in a KMS/HSM, never next to the data; envelope encryption; rotate master keys at least yearly.", "Separation of duties: the people who administer keys are not the people who query data.", "Field-level encryption for the most sensitive columns, so analysts' queries cannot read them by default."],
+      "sources": ["NIST SP 800-57 (key management)", "GDPR Art. 32", "PCI DSS req. 3.6-3.7", "Lecture 11-12"]
+    },
+    "access_control": {
+      "name": "Access control & audit logging", "category": "Cryptography & security", "layer": 2,
+      "how": "Least-privilege, role-based access with logging and review, so that only people who need raw data can see it and misuse leaves a trace.",
+      "example": "Analysts see pseudonymized tables; only the support team can look up a single customer, and each lookup is logged with a reason.",
+      "protects": ["Insider curiosity and misuse (Uber's internal 'God View' cases, Lecture 8)"],
+      "notProtects": ["Authorized users who misuse their access", "Outputs that leave the company"],
+      "steps": ["Role-based access with least privilege; just-in-time elevated access.", "Log every access to identifiable data; review regularly and alert on anomalies.", "For broad analyst access, offer a DP query interface instead of raw tables."],
+      "sources": ["GDPR Art. 25, 32", "Lecture 8 (Uber)"]
+    },
+    "anon_pseudo": {
+      "name": "Pseudonymization", "category": "Anonymization", "layer": 2,
+      "how": "Direct identifiers are replaced by random IDs or a keyed hash (HMAC with a secret key kept separately). Analysts work on pseudonymous tables; re-linking needs the separately held key.",
+      "example": "customer_id → HMAC-SHA256(key, customer_id); email and name live only in the account service.",
+      "protects": ["Casual exposure of names and emails to analysts; limits breach impact"],
+      "notProtects": ["Re-identification via quasi-identifiers or behavior (Netflix, AOL: the records were already pseudonymous)", "It is still personal data under GDPR (Art. 4(5), Recital 26)"],
+      "steps": ["Use random IDs or keyed HMAC, never a plain hash: a hashed email can be reversed by hashing a list of known emails (hashing is not anonymization).", "Keep the key or lookup table in a separate system with separate access.", "Use different keys per recipient or purpose so datasets cannot be joined."],
+      "sources": ["GDPR Art. 4(5), 25, 32, Recital 26", "Lecture 2-3, 5"]
+    },
+    "anon_kanon": {
+      "name": "k-anonymity / ℓ-diversity / t-closeness", "category": "Anonymization", "layer": 3,
+      "how": "Generalize or suppress quasi-identifiers so every combination is shared by at least k records (k-anonymity), and each group has at least ℓ well-represented sensitive values (ℓ-diversity) or a distribution close to the overall one (t-closeness).",
+      "example": "ZIP 10027 → 100**, age 34 → 30-39; rows in groups smaller than k are suppressed.",
+      "protects": ["Naive linkage on the chosen quasi-identifiers, for low-dimensional tables"],
+      "notProtects": ["Attackers with background knowledge ('I heard Bill has the flu', Lecture 2)", "High-dimensional or sparse data: k-anonymity destroys utility or fails (Netflix, AOL)", "Composition: several anonymized releases can be combined", "Any formal, quantifiable guarantee: the course takeaway is that anonymization alone is never sufficient"],
+      "steps": ["List the quasi-identifiers (ZIP, birth date, gender and anything linkable to outside data).", "Pick k (and ℓ for sensitive attributes); use generalization hierarchies first, suppression for outliers.", "Test the result against a linkage attack with realistic auxiliary data before release.", "Use only together with a contract banning re-identification; prefer DP when possible."],
+      "sources": ["Sweeney 2002; Machanavajjhala et al. 2006; Li et al. 2007", "Lecture 2-5"]
+    },
+    "dp_central": {
+      "name": "Central differential privacy", "category": "Differential privacy", "layer": 3,
+      "how": "The trusted company computes the exact statistic and adds calibrated noise before release: Laplace noise of scale Δf/ε for numeric queries, the Exponential mechanism for choosing among options. Any output is almost equally likely with or without any one person (P[M(D)∈S] ≤ e^ε·P[M(D′)∈S] + δ).",
+      "example": "Weekly units sold per category: true count + Lap(1/ε). With ε = 1, the error is under ±3 units with 95% probability.",
+      "protects": ["Reconstruction, linkage and membership attacks on released statistics, whatever the attacker knows", "Protection survives post-processing and composes across releases"],
+      "notProtects": ["The raw data held by the company (needs Layer 2)", "Population-level inferences (e.g. 'customers in this ZIP buy X'): DP protects individuals, not groups", "Individual-level tasks: personalization and exact operations cannot use DP"],
+      "steps": ["Define the unit of privacy (a customer, not an order) and bound each customer's contribution (clip counts and sums), so the sensitivity Δf is finite. An unbounded average has Δf = ∞ (Lecture 7).", "Use histogram queries where possible: disjoint buckets have Δf = 1 regardless of the number of buckets.", "Fix a total privacy budget and split it across queries by composition (k queries at ε/k each); stop when it is used up.", "Use a vetted library (OpenDP, Google DP, Tumult Analytics) rather than hand-rolled noise; publish the mechanism and ε (Kerckhoffs), never the noise."],
+      "sources": ["Dwork, McSherry, Nissim, Smith 2006", "Dwork & Roth 2014", "Lecture 6-10"]
+    },
+    "dp_local": {
+      "name": "Local differential privacy", "category": "Differential privacy", "layer": 3,
+      "how": "Each device randomizes its own report before sending it (e.g. randomized response), so the company never sees true values. Frequencies are de-biased on the server.",
+      "example": "Randomized response with fair coins is ln 3 ≈ 1.1-DP; Google RAPPOR (Chrome) and Apple's emoji / word statistics use local DP.",
+      "protects": ["Customers who do not trust the company: raw values never leave the device", "Breaches of the company's server"],
+      "notProtects": ["Accuracy for small populations: error grows like √n, so small groups are lost", "Complex analyses: mostly limited to frequency counts and heavy hitters"],
+      "steps": ["Use it only when the platform is not trusted and the population is large (≥ ~100k reports).", "Use a standard frequency oracle (randomized response, RAPPOR, hashing-based) from a vetted library.", "Set a per-user, per-period ε and limit how often a device reports, since repeated reports compose."],
+      "sources": ["Warner 1965", "Erlingsson et al. 2014 (RAPPOR)", "Apple 2017", "Lecture 6, 8"]
+    },
+    "dp_synth": {
+      "name": "DP synthetic data / DP tables", "category": "Differential privacy", "layer": 3,
+      "how": "Instead of releasing real rows, release fake rows generated from a DP model of the data (or a set of DP marginal tables), so record-level consumers get realistic data with a formal guarantee.",
+      "example": "A research partner receives 1M synthetic orders that keep category × region × month patterns, generated with ε = 1.",
+      "protects": ["Linkage and reconstruction attacks against a record-level release"],
+      "notProtects": ["Rare patterns and outliers, which are smoothed away", "Exact analyses on real customers"],
+      "steps": ["Agree with recipients which statistics must be preserved (marginals, correlations).", "Generate with a vetted method (e.g. marginal-based synthesizers in OpenDP / SmartNoise); spend ε once for the whole release.", "Validate utility on held-out queries and publish the method and ε."],
+      "sources": ["Census 2020 TopDown (Lecture 9)", "Dwork & Roth 2014"]
+    },
+    "dp_ml": {
+      "name": "DP model training (DP-SGD)", "category": "Differential privacy", "layer": 3,
+      "how": "During training, clip each example's (or user's) gradient to norm C and add Gaussian noise before the update, so the model cannot memorize any one customer.",
+      "example": "A recommendation model trained with DP-SGD will not reproduce a specific customer's rare purchase sequence.",
+      "protects": ["Memorization and membership inference: non-private models leak training data such as credit card numbers (Lecture 17)", "Differencing attacks after deletion requests and retraining"],
+      "notProtects": ["The raw training data (Layer 2)", "Some accuracy, mostly on rare items and small groups (a fairness issue)"],
+      "steps": ["Choose user-level privacy (all of one customer's events) rather than event-level.", "Tune clipping norm C and noise multiplier σ with a privacy accountant (Opacus, TensorFlow Privacy, JAX privacy).", "Report the total (ε, δ) for the whole training run; retrain on a fixed schedule rather than per deletion."],
+      "sources": ["Abadi et al. 2016", "Carlini et al. 2019 (memorization)", "Lecture 17"]
+    },
+    "crypto_psi": {
+      "name": "Private set intersection (PSI)", "category": "Cryptography", "layer": 3,
+      "how": "Two parties learn which items (e.g. customer emails) they have in common, or only how many, without revealing the rest of their lists.",
+      "example": "The marketplace and an advertiser learn the number of ad viewers who later purchased, without exchanging customer lists.",
+      "protects": ["Each side's non-overlapping customers; avoids sharing hashed email lists (which are reversible)"],
+      "notProtects": ["The overlap itself if full intersection is revealed", "Small-cell inferences from the output: add DP to reported counts"],
+      "steps": ["Prefer PSI-cardinality or PSI-sum (only the count or total is output) over revealing the intersection.", "Normalize identifiers (lower-case email) on both sides before matching.", "Add DP noise to the reported aggregates and limit how often the same lists are matched."],
+      "sources": ["Lecture 13-14", "Ion et al. 2020 (Google private join-and-compute)"]
+    },
+    "crypto_mpc": {
+      "name": "Secure multiparty computation (MPC)", "category": "Cryptography", "layer": 3,
+      "how": "Each party splits its input into random secret shares; servers compute on shares and reconstruct only the final result. Nobody sees anyone else's input (Lectures 13-14).",
+      "example": "Boston Women's Workforce Council: employers learned aggregate pay gaps without revealing their own payroll.",
+      "protects": ["Inputs of each party from the other parties and from the computing servers (up to t colluding)"],
+      "notProtects": ["What the output itself reveals: add DP to the output", "Malicious parties beyond the threshold, or a semi-honest protocol facing an active attacker", "Garbage inputs: MPC computes correctly on whatever is entered"],
+      "steps": ["Fix the function to compute in advance (finite, pre-approved computations).", "Choose the threat model: honest-but-curious (cheaper) or malicious (needs honest majority or heavier crypto).", "Use 2-3 non-colluding compute parties (e.g. each company plus a neutral host); additions are cheap, multiplications need Beaver triples.", "Pilot with a vetted framework (e.g. MP-SPDZ); budget for engineering and latency."],
+      "sources": ["Yao 1982; GMW 1987; BGW 1988", "Lecture 13-15 (BWWC)"]
+    },
+    "crypto_e2e": {
+      "name": "Client-side / end-to-end encryption", "category": "Cryptography", "layer": 2,
+      "how": "Data is encrypted on the customer's device with keys the platform does not hold, so the platform stores only ciphertext.",
+      "example": "Saved private notes or a medical-related wishlist encrypted with a key derived on the customer's device.",
+      "protects": ["Customers who do not trust the platform; server breaches; compelled disclosure of content"],
+      "notProtects": ["Metadata (who, when, how much)", "Any server-side use of the data: search, analytics and recommendations become impossible"],
+      "steps": ["Use only for data the platform does not need to read.", "Use standard libraries (libsodium, WebCrypto); plan key recovery so customers do not lose data."],
+      "sources": ["Lecture 11-12", "Lecture 18 (government access)"]
+    },
+    "tokenization": {
+      "name": "Tokenization", "category": "Additional technology", "layer": 2,
+      "how": "A sensitive value (e.g. a card number) is replaced by a token that has no mathematical relation to it (vault-based) or is produced by keyed format-preserving encryption (vaultless). Only the token service can map back.",
+      "example": "The processor returns tok_8F3k... for the card; the marketplace stores only the token and the last 4 digits and charges the token for repeat purchases.",
+      "protects": ["Card and account numbers in your systems: a breach of your database yields useless tokens", "Shrinks PCI DSS scope to the token service"],
+      "notProtects": ["The token vault or key (it must be guarded like the original data)", "Behavioral data linked to the token, which remains personal data", "Payment-page attacks before tokenization (e-skimming)"],
+      "steps": ["Default: vault-based tokens from a PCI-compliant processor using hosted fields, so the PAN never touches your servers (SAQ A).", "Vaultless (format-preserving encryption, NIST SP 800-38G FF1) only if you must run your own token service; the keys stay in PCI scope.", "Never hash card numbers as a substitute: the PAN space is small enough to brute-force.", "Use network tokens for stored cards where available; restrict detokenization to the payment service."],
+      "sources": ["PCI SSC Tokenization Guidelines", "PCI DSS v4.0.1 req. 3.5", "NIST SP 800-38G"]
+    },
+    "fl": {
+      "name": "Federated learning (+ secure aggregation + DP)", "category": "Additional technology", "layer": 3,
+      "how": "The model is trained on customers' devices; only model updates are sent. Secure aggregation (an MPC protocol) means the server sees only the sum of many updates, and DP noise on the sum prevents memorization.",
+      "example": "On-device next-item suggestions in the mobile app: each phone improves the shared model from its own browsing, raw histories never leave the phone.",
+      "protects": ["Raw on-device data from the platform", "Individual updates (with secure aggregation)", "Memorization (with DP)"],
+      "notProtects": ["Without secure aggregation and DP, updates can be inverted to reconstruct data (gradient inversion) and support membership inference", "Poisoning by malicious clients", "The deployed model's own outputs"],
+      "steps": ["Use only when data originates on devices, customers do not trust central collection, and there are many active devices.", "Always combine with secure aggregation (Bonawitz et al. 2017) and user-level DP (DP-FedAvg: clip each update, add noise to the sum).", "Sample large cohorts per round (hundreds to thousands) so secure aggregation hides individuals.", "Add robust aggregation / anomaly checks against poisoning."],
+      "sources": ["McMahan et al. 2017", "Bonawitz et al. 2017", "Lecture 14 (Google FL listed as MPC deployment)"]
+    }
+  },
+
+  "rules": [
+    { "id": "LAW-01", "group": "Law & policy",
+      "when": { "always": true },
+      "then": [ { "rec": "law_minimize", "priority": "required" }, { "rec": "law_retention", "priority": "recommended" } ],
+      "because": "Every flow starts from a legal and policy baseline: compliance is necessary but not sufficient (Lecture 1). Minimization and retention reduce every later risk.",
+      "source": "GDPR Art. 5; CPRA §1798.100(c); Lecture 1" },
+
+    { "id": "LAW-02", "group": "Law & policy",
+      "when": { "q": "individual_needed", "eq": "no" },
+      "then": [ { "rec": "law_minimize", "priority": "required" },
+                { "param": "law_minimize", "key": "Aggregate at the source", "value": "You said aggregates are enough: compute the aggregates in the ingestion pipeline and do not keep row-level data for this purpose." } ],
+      "because": "Data that is never stored at row level cannot be breached or re-identified.",
+      "source": "GDPR Art. 5(1)(c)" },
+
+    { "id": "LAW-03", "group": "Law & policy",
+      "when": { "q": "co_jur", "has": "eu" },
+      "then": [ { "rec": "law_basis", "priority": "required" }, { "param": "law_basis", "key": "Suggested GDPR basis", "calc": "lawful_basis" } ],
+      "because": "GDPR applies to EU customers' data and requires a lawful basis for each purpose.",
+      "source": "GDPR Art. 6; Lecture 18" },
+
+    { "id": "LAW-04", "group": "Law & policy",
+      "when": { "all": [ { "q": "legal_basis", "in": ["none", "unsure", "notice"] }, { "q": "purpose", "hasAny": ["marketing", "personalization", "ml_training", "joint"] } ] },
+      "then": [ { "rec": "law_basis", "priority": "required" },
+                { "note": "legal", "text": "Profiling, marketing and sharing are uses customers may not expect. A line in the general privacy notice is weak support: for EU customers, use opt-in consent (required for tracking cookies) or a documented legitimate-interest test with an easy opt-out; direct marketing must stop on objection (GDPR Art. 21)." } ],
+      "because": "The legal basis for this purpose is missing or weak.",
+      "source": "GDPR Art. 6, 7, 21; ePrivacy Art. 5(3)" },
+
+    { "id": "LAW-05", "group": "Law & policy",
+      "when": { "all": [ { "q": "_ccpa", "eq": true }, { "any": [ { "q": "sells_shares", "in": ["yes", "unsure"] }, { "q": "recipients", "has": "advertisers" }, { "q": "purpose", "has": "marketing" } ] } ] },
+      "then": [ { "rec": "law_optout", "priority": "required" } ],
+      "because": "Giving California customers' data to advertisers, or using it for cross-context behavioral advertising, is likely a 'sale' or 'sharing' under CPRA.",
+      "source": "Cal. Civ. Code §1798.120, 1798.135" },
+
+    { "id": "LAW-06", "group": "Law & policy",
+      "when": { "all": [ { "q": "_ccpa", "eq": true }, { "q": "data", "hasAny": ["location", "sensitive", "financial", "biometric", "card"] } ] },
+      "then": [ { "note": "legal", "text": "CPRA 'sensitive personal information' (precise geolocation, financial account with credentials, health, sex life, biometrics) may be used only as reasonably necessary for the service, or the customer must get a 'Limit the Use of My Sensitive Personal Information' choice." } ],
+      "because": "The flow contains CPRA sensitive personal information.",
+      "source": "Cal. Civ. Code §1798.121" },
+
+    { "id": "LAW-07", "group": "Law & policy",
+      "when": { "q": "retention", "eq": "undefined" },
+      "then": [ { "rec": "law_retention", "priority": "required" },
+                { "param": "law_retention", "key": "Retention period", "calc": "retention" } ],
+      "because": "You said the data is kept with no defined retention period.",
+      "source": "GDPR Art. 5(1)(e); CPRA §1798.100(a)(3)" },
+
+    { "id": "LAW-08", "group": "Law & policy",
+      "when": { "q": "recipients", "has": "processor" },
+      "then": [ { "rec": "law_contracts", "priority": "required" },
+                { "param": "law_contracts", "key": "Vendor contract", "value": "GDPR Art. 28 data processing agreement / CCPA service-provider contract: process only on your instructions, security duties, sub-processor approval, deletion at end of contract, audit rights." } ],
+      "because": "A vendor processes the data on your behalf.",
+      "source": "GDPR Art. 28; Cal. Civ. Code §1798.140(ag)" },
+
+    { "id": "LAW-09", "group": "Law & policy",
+      "when": { "q": "_external", "eq": true },
+      "then": [ { "rec": "law_contracts", "priority": "required" },
+                { "param": "law_contracts", "key": "Recipient contract", "value": "Data-sharing agreement: named purpose only, no re-identification or linking with other data, no onward sale or sharing, security duties, audit rights, deletion when the purpose ends." } ],
+      "because": "Data or results leave the company to merchants, advertisers, partners or the public.",
+      "source": "Cal. Civ. Code §1798.100(d); GDPR Art. 26/28" },
+
+    { "id": "LAW-10", "group": "Law & policy",
+      "when": { "q": "cross_border", "eq": "yes" },
+      "then": [ { "rec": "law_contracts", "priority": "required" },
+                { "param": "law_contracts", "key": "International transfer", "value": "EU personal data leaves the EU: rely on the EU–U.S. Data Privacy Framework if the recipient is certified, otherwise Standard Contractual Clauses with a transfer impact assessment, plus encryption in transit and at rest." } ],
+      "because": "EU personal data is transferred outside the EU.",
+      "source": "GDPR Art. 44-46" },
+
+    { "id": "LAW-11", "group": "Law & policy",
+      "when": { "any": [ { "q": "co_kids", "eq": "yes" }, { "q": "data", "has": "children" } ] },
+      "then": [ { "rec": "law_coppa", "priority": "required" },
+                { "note": "social", "text": "Children cannot meaningfully weigh privacy trade-offs. Keep under-13 data out of advertising and out of general-purpose model training even where consent was obtained." } ],
+      "because": "The company serves children under 13, or this flow includes children's data.",
+      "source": "COPPA; 16 CFR 312; Lecture 18" },
+
+    { "id": "LAW-12", "group": "Law & policy",
+      "when": { "all": [ { "q": "co_jur", "has": "eu" }, { "any": [
+                { "all": [ { "q": "purpose", "hasAny": ["ml_training", "personalization", "marketing"] }, { "q": "n", "gte": 10000 } ] },
+                { "q": "data", "hasAny": ["sensitive", "location", "children", "biometric"] },
+                { "q": "purpose", "hasAny": ["record_release", "joint"] },
+                { "q": "individual_decisions", "eq": "yes" } ] } ] },
+      "then": [ { "rec": "law_dpia", "priority": "required" } ],
+      "because": "Large-scale profiling, sensitive data, data matching or automated decisions are high-risk processing under GDPR.",
+      "source": "GDPR Art. 35" },
+
+    { "id": "LAW-13", "group": "Law & policy",
+      "when": { "q": "data", "has": "card" },
+      "then": [ { "rec": "law_pci", "priority": "required" } ],
+      "because": "The flow touches payment card data, which brings PCI DSS obligations.",
+      "source": "PCI DSS v4.0.1" },
+
+    { "id": "LAW-14", "group": "Law & policy",
+      "when": { "all": [ { "q": "co_jur", "has": "eu" }, { "q": "purpose", "hasAny": ["record_release", "stats_release"] } ] },
+      "then": [ { "note": "legal", "text": "Under GDPR, released data falls outside the law only if it is truly anonymous, taking into account 'all the means reasonably likely to be used' to re-identify (Recital 26). Pseudonymized data is still personal data. Legal practice has used weak tests (e.g. ~4 hours of effort, Lecture 17); DP gives a provable argument, k-anonymity does not." } ],
+      "because": "You release data or statistics outside the company and have EU customers.",
+      "source": "GDPR Recital 26, 162; Lecture 17" },
+
+    { "id": "LAW-15", "group": "Law & policy",
+      "when": { "all": [ { "q": "_ccpa", "eq": true }, { "q": "purpose", "hasAny": ["record_release", "stats_release"] } ] },
+      "then": [ { "note": "legal", "text": "CCPA treats data as 'deidentified' only if (1) reasonable technical measures prevent linking it to a person, (2) the business publicly commits not to re-identify it, and (3) recipients are contractually barred from re-identifying it (§1798.140(m)). Aggregate consumer information must not be linkable to any consumer or household." } ],
+      "because": "You release data or statistics outside the company and CCPA applies.",
+      "source": "Cal. Civ. Code §1798.140(b), (m)" },
+
+    { "id": "LAW-16", "group": "Law & policy",
+      "when": { "any": [ { "q": "data", "has": "location" }, { "all": [ { "q": "retention", "eq": "undefined" }, { "q": "data", "hasAny": ["purchase", "browsing"] } ] } ] },
+      "then": [ { "note": "legal", "text": "Government access: under the third-party doctrine (Smith v. Maryland, U.S. v. Miller) records customers give the company can often be obtained with a subpoena rather than a warrant. Carpenter (2018) limited this for long-term location history only. Keep location and long histories only as long as needed, publish a law-enforcement request policy, and consider a transparency report." } ],
+      "because": "The flow holds location data, or long-lived purchase or browsing histories.",
+      "source": "Lecture 18 (Fourth Amendment)" },
+
+    { "id": "LAW-17", "group": "Law & policy",
+      "when": { "q": "individual_decisions", "eq": "yes" },
+      "then": [ { "note": "legal", "text": "Decisions about a specific customer (fraud blocks, prices, credit) are not 'statistical purposes'. In the EU, solely automated decisions with legal or similarly significant effects need human review, an explanation and a right to contest (GDPR Art. 22)." },
+                { "note": "social", "text": "Audit individual decisions for disparate impact across groups and give customers a way to appeal. Customers often find data-driven targeting creepy even when it is legal (Target: 'even if you're following the law, you can do things where people get queasy', Lecture 1)." } ],
+      "because": "The output is used to make decisions about individual customers.",
+      "source": "GDPR Art. 22, Recital 162; Lecture 1, 17" },
+
+    { "id": "SOC-01", "group": "Social",
+      "when": { "always": true },
+      "then": [ { "note": "social", "text": "Transparency builds trust: describe this flow in plain language (what data, which purpose, who receives it), and if a privacy technology is used, say so and publish its parameters (e.g. the ε used). Kerckhoffs's principle: security should not depend on keeping the method secret." } ],
+      "because": "User trust depends on transparency as well as protection.",
+      "source": "ADPPA consent requirements (Lecture 19); Lecture 11" },
+
+    { "id": "SEC-01", "group": "Cryptography & security",
+      "when": { "q": "_personal", "eq": true },
+      "then": [ { "rec": "crypto_transit", "priority": "required" }, { "rec": "crypto_rest", "priority": "required" }, { "rec": "access_control", "priority": "required" },
+                { "param": "crypto_rest", "key": "Key management", "calc": "key_mgmt" } ],
+      "because": "The flow stores or moves personal data, so it needs protection against eavesdroppers, stolen storage and insiders.",
+      "source": "GDPR Art. 32; Lecture 11-12" },
+
+    { "id": "SEC-02", "group": "Cryptography & security",
+      "when": { "all": [ { "q": "_personal", "eq": false }, { "q": "_external", "eq": true } ] },
+      "then": [ { "rec": "crypto_transit", "priority": "required" } ],
+      "because": "Even non-personal outputs should be sent over authenticated, encrypted channels.",
+      "source": "Lecture 11" },
+
+    { "id": "SEC-03", "group": "Cryptography & security",
+      "when": { "q": "_sensitive", "eq": true },
+      "then": [ { "param": "crypto_rest", "key": "Sensitive columns", "value": "Encrypt the sensitive columns at field level with separate keys, so ordinary analytics queries cannot decrypt them; log every decryption." } ],
+      "because": "The flow contains sensitive data (financial, location, health-type, children's or biometric).",
+      "source": "GDPR Art. 9, 32" },
+
+    { "id": "SEC-04", "group": "Cryptography & security",
+      "when": { "q": "recipients", "has": "internal_broad" },
+      "then": [ { "rec": "access_control", "priority": "required" },
+                { "param": "access_control", "key": "Broad internal access", "value": "Many employees query this data: give them pseudonymized tables or a DP query interface, not raw identifiable tables. Uber adopted an internal DP interface after employees misused raw data (Lecture 8)." } ],
+      "because": "Many employees can access the data, so insider misuse is a realistic threat.",
+      "source": "Lecture 8 (Uber)" },
+
+    { "id": "SEC-05", "group": "Cryptography & security",
+      "when": { "all": [ { "q": "user_trust", "eq": "untrusted" }, { "q": "purpose", "hasAny": ["ops", "personalization"] }, { "q": "data_location", "eq": "device" } ] },
+      "then": [ { "rec": "crypto_e2e", "priority": "consider" } ],
+      "because": "Customers do not trust the platform with this raw data and it originates on their devices. Where the server does not need to read it, keep it encrypted with customer-held keys or process it on-device.",
+      "source": "Lecture 11-12" },
+
+    { "id": "TOK-01", "group": "Tokenization",
+      "when": { "all": [ { "q": "data", "has": "card" }, { "q": "purpose", "has": "ops" } ] },
+      "then": [ { "rec": "tokenization", "priority": "required" },
+                { "param": "tokenization", "key": "Token design", "calc": "token_design" },
+                { "param": "tokenization", "key": "PCI DSS scope", "value": "Use the processor's hosted payment fields or redirect so the full card number never reaches your servers; store only the token, card brand, expiry and last 4 digits. Never store the CVV." } ],
+      "because": "Payment processing needs the exact card number only at the processor; everywhere else a token can stand in, which removes most systems from PCI DSS scope.",
+      "source": "PCI SSC Tokenization Guidelines; PCI DSS req. 3.3, 3.5" },
+
+    { "id": "TOK-02", "group": "Tokenization",
+      "when": { "all": [ { "q": "data", "has": "card" }, { "not": { "q": "purpose", "has": "ops" } } ] },
+      "then": [ { "rec": "tokenization", "priority": "required" },
+                { "param": "tokenization", "key": "Analytics on payments", "value": "Analysts and models should see only tokens (or card brand / BIN country), never card numbers. Do not substitute a hash: the card-number space is small enough to brute-force." } ],
+      "because": "Card data appears in a non-payment flow (analytics, ML or sharing).",
+      "source": "PCI DSS req. 3.5" },
+
+    { "id": "TOK-03", "group": "Tokenization",
+      "when": { "all": [ { "q": "data", "has": "financial" }, { "q": "purpose", "has": "ops" } ] },
+      "then": [ { "rec": "tokenization", "priority": "recommended" },
+                { "param": "tokenization", "key": "Other account numbers", "value": "Tokenize bank account and other financial account numbers the same way, so only the payout or billing service can detokenize them." } ],
+      "because": "Bank and financial account numbers are high-value targets that operations need only at the moment of payment.",
+      "source": "PCI SSC Tokenization Guidelines" },
+
+    { "id": "ANON-01", "group": "Anonymization",
+      "when": { "all": [ { "q": "data", "hasAny": ["direct_id", "device_id"] }, { "any": [ { "q": "purpose", "hasAny": ["analytics", "ml_training", "stats_release", "record_release", "joint"] }, { "q": "_external", "eq": true } ] } ] },
+      "then": [ { "rec": "anon_pseudo", "priority": "required" },
+                { "param": "anon_pseudo", "key": "Method", "calc": "pseudo_method" } ],
+      "because": "Analytics, training and sharing do not need names or emails: replace them with pseudonyms. Pseudonymization only limits exposure; it is not anonymization.",
+      "source": "GDPR Art. 4(5), 25; Lecture 2-3" },
+
+    { "id": "ANON-02", "group": "Anonymization",
+      "when": { "all": [ { "q": "purpose", "has": "record_release" }, { "q": "dimensionality", "eq": "low" }, { "q": "recipient_controls", "eq": "contract" }, { "not": { "q": "recipients", "has": "public" } } ] },
+      "then": [ { "rec": "anon_kanon", "priority": "consider" },
+                { "param": "anon_kanon", "key": "Quasi-identifiers", "calc": "quasi_ids" },
+                { "param": "anon_kanon", "key": "k and ℓ", "calc": "k_value" },
+                { "param": "anon_kanon", "key": "Generalization vs suppression", "value": "Generalize first (5-digit ZIP → 3-digit, birth date → 10-year band, date → month); suppress only rare rows that still form groups smaller than k. Report how many rows were suppressed." } ],
+      "because": "A low-dimensional record-level release to a contractually bound recipient is the only setting where k-anonymity is reasonable, and only together with the contract. Prefer DP synthetic data where utility allows.",
+      "source": "Sweeney 2002; Lecture 2" },
+
+    { "id": "AVOID-01", "group": "Anonymization",
+      "when": { "all": [ { "q": "purpose", "hasAny": ["record_release", "stats_release"] }, { "q": "dimensionality", "eq": "high" } ] },
+      "then": [ { "avoid": "anon_kanon", "why": "High-dimensional, sparse, long-tailed data (purchase or browsing histories) makes almost everyone unique. Netflix: 8 ratings identified 99% of users; AOL search logs re-identified users without any identifiers. k-anonymity either destroys the data or fails." } ],
+      "because": "Anonymization fails on high-dimensional data.",
+      "source": "Narayanan & Shmatikov 2008; Lecture 3, 5" },
+
+    { "id": "AVOID-02", "group": "Anonymization",
+      "when": { "all": [ { "q": "purpose", "has": "record_release" }, { "q": "recipients", "has": "public" } ] },
+      "then": [ { "avoid": "anon_kanon", "why": "A public release can be linked with any auxiliary data, now or in the future, and cannot be recalled. 'Anonymized' public releases (Massachusetts GIC, AOL, Netflix) were all re-identified. Release DP synthetic data or DP tables instead." } ],
+      "because": "Record-level data published to the public.",
+      "source": "Lecture 2-5" },
+
+    { "id": "AVOID-03", "group": "Anonymization",
+      "when": { "q": "purpose", "has": "stats_release" },
+      "then": [ { "avoid": "anon_kanon", "why": "Small-count suppression and ad-hoc noise do not protect statistics. Many accurate aggregates allow reconstruction (Dinur–Nissim). The Census Bureau reconstructed 2010 microdata and re-identified 17% of the population; Diffix's 'GDPR-compliant' noisy SQL was fully reconstructed (Lectures 4, 9)." } ],
+      "because": "Aggregate statistics leave the company.",
+      "source": "Dinur & Nissim 2003; Cohen & Nissim 2018; Lecture 4, 9" },
+
+    { "id": "DP-01", "group": "Differential privacy",
+      "when": { "all": [ { "q": "purpose", "has": "stats_release" }, { "not": { "q": "user_trust", "eq": "untrusted" } } ] },
+      "then": [ { "rec": "dp_central", "priority": "required" },
+                { "param": "dp_central", "key": "Model", "value": "Central DP: you already hold the data and are trusted to, so add noise once on the server; this gives much better accuracy than local DP." },
+                { "param": "dp_central", "key": "ε (starting point)", "calc": "eps_central" },
+                { "param": "dp_central", "key": "δ", "calc": "delta" },
+                { "param": "dp_central", "key": "Mechanism", "calc": "mechanism" } ],
+      "because": "Aggregates go to outsiders. Only DP protects statistics against reconstruction and linkage, whatever auxiliary data the recipient has, and it composes across releases.",
+      "source": "Dwork et al. 2006; Lecture 6-9" },
+
+    { "id": "DP-02", "group": "Differential privacy",
+      "when": { "all": [ { "q": "purpose", "has": "analytics" }, { "any": [ { "q": "recipients", "has": "internal_broad" }, { "q": "queries", "eq": "interactive" } ] }, { "not": { "q": "accuracy", "eq": "exact" } }, { "not": { "q": "user_trust", "eq": "untrusted" } } ] },
+      "then": [ { "rec": "dp_central", "priority": "recommended" },
+                { "param": "dp_central", "key": "Model", "value": "Central DP as an internal query interface: analysts query through a DP layer (like Uber's internal system), and only a small trusted team can access the raw tables." },
+                { "param": "dp_central", "key": "ε (starting point)", "calc": "eps_central" },
+                { "param": "dp_central", "key": "δ", "calc": "delta" } ],
+      "because": "Broad or ad-hoc internal analytics is where both insider misuse and reconstruction-by-many-queries happen.",
+      "source": "Lecture 4, 8" },
+
+    { "id": "DP-03", "group": "Differential privacy",
+      "when": { "all": [ { "q": "user_trust", "eq": "untrusted" }, { "q": "purpose", "hasAny": ["analytics", "stats_release"] }, { "not": { "q": "accuracy", "eq": "exact" } } ] },
+      "then": [ { "rec": "dp_local", "priority": "required" },
+                { "param": "dp_local", "key": "Model", "value": "Local DP: customers do not trust the platform with raw values, so each device randomizes its own report (randomized response / RAPPOR-style)." },
+                { "param": "dp_local", "key": "ε per report", "calc": "eps_local" },
+                { "param": "dp_local", "key": "Population check", "calc": "local_n_check" } ],
+      "because": "The platform is not a trusted curator for this data, so central DP's trust assumption fails.",
+      "source": "Lecture 8 (Google RAPPOR, Apple)" },
+
+    { "id": "DP-04", "group": "Differential privacy",
+      "when": { "all": [ { "q": "purpose", "has": "record_release" }, { "any": [ { "q": "dimensionality", "eq": "high" }, { "q": "recipients", "has": "public" }, { "q": "recipient_controls", "eq": "none" } ] } ] },
+      "then": [ { "rec": "dp_synth", "priority": "required" },
+                { "param": "dp_synth", "key": "ε for the whole release", "calc": "eps_central" },
+                { "param": "dp_synth", "key": "δ", "calc": "delta" } ],
+      "because": "Record-level data is needed, but the data is high-dimensional or the recipient is untrusted. Real rows cannot be released safely; synthetic rows generated with DP can.",
+      "source": "Census 2020 (Lecture 9)" },
+
+    { "id": "DP-05", "group": "Differential privacy",
+      "when": { "all": [ { "q": "purpose", "has": "record_release" }, { "q": "dimensionality", "eq": "low" }, { "q": "recipient_controls", "eq": "contract" }, { "not": { "q": "recipients", "has": "public" } } ] },
+      "then": [ { "rec": "dp_synth", "priority": "recommended" },
+                { "param": "dp_synth", "key": "ε for the whole release", "calc": "eps_central" } ],
+      "because": "Even for a low-dimensional release to a bound recipient, DP synthetic data gives a provable guarantee that k-anonymity cannot.",
+      "source": "Lecture 2, 9" },
+
+    { "id": "DP-06", "group": "Differential privacy",
+      "when": { "all": [ { "q": "purpose", "has": "ml_training" }, { "not": { "q": "data_location", "eq": "device" } }, { "not": { "q": "user_trust", "eq": "untrusted" } } ] },
+      "then": [ { "rec": "dp_ml", "priority": "recommended" },
+                { "param": "dp_ml", "key": "ε, δ for the training run", "calc": "eps_ml" },
+                { "param": "dp_ml", "key": "Unit of privacy", "value": "User-level: clip the combined gradient contribution of each customer, not each click, since one customer's history is many rows." } ],
+      "because": "Non-private models memorize training data (recommenders leak across users, word models leaked credit card numbers). A DP-trained model with reasonable ε does not.",
+      "source": "Abadi et al. 2016; Lecture 17" },
+
+    { "id": "DP-07", "group": "Differential privacy",
+      "when": { "all": [ { "q": "purpose", "has": "ml_training" }, { "any": [ { "q": "_external", "eq": true }, { "q": "_sensitive", "eq": true }, { "q": "data", "has": "model" } ] }, { "not": { "q": "data_location", "eq": "device" } } ] },
+      "then": [ { "rec": "dp_ml", "priority": "required" } ],
+      "because": "The model is shared outside the company, or trained on sensitive data, so membership-inference and memorization attacks are realistic.",
+      "source": "Lecture 17" },
+
+    { "id": "DP-08", "group": "Differential privacy",
+      "when": { "all": [ { "q": "_dp", "eq": true }, { "q": "queries", "eq": "interactive" } ] },
+      "then": [ { "param": "dp_any", "key": "Privacy budget", "calc": "budget" },
+                { "note": "risk", "text": "Unlimited ad-hoc queries cannot all be answered accurately: answering too many queries too accurately allows reconstruction. Fix a total ε, track it with an accountant, and refuse queries when it is used up." } ],
+      "because": "Interactive queries make privacy-budget management the main design question.",
+      "source": "Lecture 4, 8" },
+
+    { "id": "DP-09", "group": "Differential privacy",
+      "when": { "all": [ { "q": "_dp", "eq": true }, { "q": "queries", "in": ["periodic", "one_time"] } ] },
+      "then": [ { "param": "dp_any", "key": "Privacy budget", "calc": "budget" } ],
+      "because": "A fixed set of releases lets you plan the budget up front.",
+      "source": "Lecture 8" },
+
+    { "id": "DP-10", "group": "Differential privacy",
+      "when": { "all": [ { "q": "_dp", "eq": true }, { "q": "small_groups", "eq": "yes" } ] },
+      "then": [ { "note": "social", "text": "Fairness: DP noise has a fixed size, so small merchants and small demographic groups get relatively noisier numbers (±3 units is 30% of a 10-sale merchant but 0.3% of a 1,000-sale one). Mitigate with coarser buckets or longer time windows for small groups, more budget for the queries they rely on, and published confidence intervals; do not silently drop them." },
+                { "param": "dp_any", "key": "Small groups", "value": "Report noisy counts together with their 95% interval; merge buckets whose noisy count is below about 3/ε into an 'other' group rather than showing misleading numbers." } ],
+      "because": "Results are broken down to small groups, where DP's relative error is largest.",
+      "source": "Lecture 7, 9" },
+
+    { "id": "DP-11", "group": "Differential privacy",
+      "when": { "all": [ { "q": "_dp", "eq": true }, { "q": "accuracy", "eq": "exact" } ] },
+      "then": [ { "note": "risk", "text": "Conflict: you need exact results, but DP outputs are noisy by design. Split the flow: keep exact numbers inside an access-controlled operational path (billing, payouts), and apply DP only to what is released or broadly viewed. Where some totals must be exact (invariants, as in the 2020 Census), publish them exactly and treat that as a deliberate privacy cost." } ],
+      "because": "Exact accuracy is required in a flow where DP is recommended.",
+      "source": "Lecture 9" },
+
+    { "id": "DP-12", "group": "Differential privacy",
+      "when": { "q": "purpose", "has": "personalization" },
+      "then": [ { "avoid": "dp_personal", "label": "Differential privacy on each customer's own personalization", "why": "DP is great for aggregate analysis but not for individual analysis: it hides each person's influence, which is exactly what personalization needs. Protect the cross-user model with DP training or FL, and protect each customer's own profile with consent, access control and encryption." } ],
+      "because": "Personalization is an individual-level task.",
+      "source": "Lecture 1, 6" },
+
+    { "id": "DP-13", "group": "Differential privacy",
+      "when": { "all": [ { "q": "purpose", "only": ["ops"] } ] },
+      "then": [ { "avoid": "dp_central", "why": "Operational processing (charging, shipping) needs exact values about specific customers; noise would break it. Protection comes from Layers 1 and 2." },
+                { "avoid": "anon_kanon", "why": "Operations must know who the customer is; anonymization is irrelevant here." } ],
+      "because": "The flow is operational only.",
+      "source": "Lecture 1" },
+
+    { "id": "MPC-01", "group": "Cryptography",
+      "when": { "q": "purpose", "has": "joint" },
+      "then": [ { "rec": "crypto_psi", "priority": "recommended" }, { "rec": "crypto_mpc", "priority": "recommended" },
+                { "param": "crypto_psi", "key": "Which output", "value": "Use PSI-cardinality / PSI-sum, so both sides learn only how many customers overlap, or the total conversions among them, and not who." },
+                { "param": "crypto_mpc", "key": "Threat model", "calc": "mpc_threat" },
+                { "rec": "dp_central", "priority": "recommended" },
+                { "param": "dp_central", "key": "Output of the joint computation", "value": "Add DP noise to the aggregates the joint computation outputs: MPC hides inputs but not what the output reveals." },
+                { "param": "dp_central", "key": "ε (starting point)", "calc": "eps_central" } ],
+      "because": "Two organizations want a joint result without giving each other their customer data. This is exactly what PSI and MPC do; DP covers what the result reveals.",
+      "source": "Lecture 13-15 (BWWC)" },
+
+    { "id": "MPC-02", "group": "Cryptography",
+      "when": { "all": [ { "q": "purpose", "has": "joint" }, { "any": [ { "q": "expertise", "eq": "none" }, { "q": "budget", "eq": "low" } ] } ] },
+      "then": [ { "note": "risk", "text": "With little budget or expertise, a vendor 'data clean room' is the practical route. Verify what it actually guarantees (who can see raw rows, whether outputs are DP or just thresholded); do not trust blanket 'privacy-safe' claims (Diffix, Lecture 4)." } ],
+      "because": "MPC and PSI need specialist engineering.",
+      "source": "Lecture 4, 15" },
+
+    { "id": "MPC-03", "group": "Cryptography",
+      "when": { "all": [ { "q": "purpose", "has": "joint" }, { "q": "data", "hasAny": ["direct_id", "device_id"] } ] },
+      "then": [ { "avoid": "hashed_sharing", "label": "Exchanging hashed email / phone lists", "why": "Exchanging hashed email or phone lists is not privacy protection: the other company can hash its own customer list and match, and a dictionary attack reverses the rest. Use PSI instead." } ],
+      "because": "Joint matching on identifiers.",
+      "source": "Lecture 3" },
+
+    { "id": "MKT-01", "group": "Differential privacy",
+      "when": { "all": [ { "q": "recipients", "has": "advertisers" }, { "q": "purpose", "hasAny": ["marketing", "stats_release", "joint"] } ] },
+      "then": [ { "rec": "dp_central", "priority": "recommended" },
+                { "param": "dp_central", "key": "Ad reporting", "value": "Give advertisers campaign-level DP aggregates (impressions, conversions per campaign/day) instead of user-level logs or audience lists." } ],
+      "because": "Advertisers have strong incentives and rich auxiliary data for linkage; user-level sharing should be replaced by aggregates.",
+      "source": "Lecture 3, 8" },
+
+    { "id": "MKT-02", "group": "Law & policy",
+      "when": { "all": [ { "q": "purpose", "hasAny": ["marketing", "personalization"] }, { "q": "data", "hasAny": ["sensitive", "purchase"] } ] },
+      "then": [ { "note": "social", "text": "Sensitive inferences: purchase data can reveal pregnancy, health conditions or religion (Target's pregnancy-prediction case, Lecture 1). Exclude sensitive categories from targeting by default, and do not target on inferred sensitive traits without explicit consent (GDPR Art. 9)." } ],
+      "because": "Marketing or personalization uses purchase or sensitive data.",
+      "source": "GDPR Art. 9; Lecture 1" },
+
+    { "id": "FL-01", "group": "Federated learning",
+      "when": { "all": [ { "q": "purpose", "has": "ml_training" }, { "any": [ { "q": "data_location", "eq": "device" }, { "q": "user_trust", "eq": "untrusted" } ] } ] },
+      "then": [ { "rec": "fl", "priority": "recommended" },
+                { "param": "fl", "key": "Configuration", "calc": "fl_config" },
+                { "param": "fl", "key": "Worth it?", "calc": "fl_worth" } ],
+      "because": "Training data originates on customers' devices, or customers do not trust central collection. Federated learning keeps raw data on the device; secure aggregation and DP protect the updates.",
+      "source": "McMahan et al. 2017; Bonawitz et al. 2017" },
+
+    { "id": "FL-02", "group": "Federated learning",
+      "when": { "all": [ { "q": "purpose", "has": "ml_training" }, { "q": "data_location", "eq": "central" }, { "q": "user_trust", "eq": "trusted" } ] },
+      "then": [ { "avoid": "fl", "why": "The data is already collected centrally and customers accept this. Federated learning would add large engineering cost without removing the central copy. Use central DP training (DP-SGD) on minimized data instead." } ],
+      "because": "Federated learning only helps when it removes the need for central raw data.",
+      "source": "McMahan et al. 2017" },
+
+    { "id": "OUT-01", "group": "Differential privacy",
+      "when": { "all": [ { "q": "data", "has": "model" }, { "q": "_external", "eq": true } ] },
+      "then": [ { "rec": "dp_ml", "priority": "required" },
+                { "note": "risk", "text": "A model shared outside the company can leak its training data through membership inference or extraction attacks unless it was trained with DP. Under GDPR it may itself be personal data." } ],
+      "because": "A trained model, or model updates, leave the company.",
+      "source": "Lecture 17" },
+
+    { "id": "OUT-02", "group": "Law & policy",
+      "when": { "all": [ { "q": "purpose", "has": "ml_training" }, { "q": "co_jur", "has": "eu" } ] },
+      "then": [ { "note": "legal", "text": "Deletion requests (GDPR Art. 17) reach training data. Retraining a non-private model after one deletion lets an attacker compare the two models (differencing attack). DP training largely prevents this; set a retraining schedule that meets the deletion deadline." } ],
+      "because": "Models trained on EU customers' data must handle the right to erasure.",
+      "source": "GDPR Art. 17; Lecture 17" }
+  ]
+}

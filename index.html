@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>E-Commerce Privacy Decision-Making Tool</title>
+  <meta name="description" content="Interactive tool that recommends privacy-preserving technologies (anonymization, differential privacy, cryptography, law and policy, tokenization, federated learning) for each data flow of an e-commerce company.">
+  <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2 4 7v8c0 7.5 5.1 13.4 12 15 6.9-1.6 12-7.5 12-15V7z' fill='%231d4ed8'/%3E%3Cpath d='m11 16 3.5 3.5L21 13' stroke='white' stroke-width='2.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <script type="module">
+    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+    mermaid.initialize({ startOnLoad: false, theme: 'base', flowchart: { htmlLabels: true, curve: 'basis', useMaxWidth: true, nodeSpacing: 28, rankSpacing: 38 },
+      themeVariables: { fontFamily: 'system-ui, -apple-system, Segoe UI, Roboto, sans-serif', fontSize: '15px' } });
+    window.mermaid = mermaid;
+    window.dispatchEvent(new Event('mermaid-ready'));
+  </script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap header-in">
+      <a class="brand" href="#advisor">
+        <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2 4 7v8c0 7.5 5.1 13.4 12 15 6.9-1.6 12-7.5 12-15V7z" fill="currentColor"/><path d="m11 16 3.5 3.5L21 13" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span><b>E-Commerce Privacy Advisor</b><small>Decision-making tool · ORCS 4201</small></span>
+      </a>
+      <nav class="nav no-print">
+        <a href="#advisor">Advisor</a>
+        <a href="#technologies">Technologies</a>
+        <a href="#rules">Decision rules</a>
+        <a href="#flowchart">Flowchart</a>
+        <a href="#about">About</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="wrap">
+    <section class="panel"><p class="muted">Loading…</p></section>
+  </main>
+
+  <footer class="site-footer no-print">
+    <div class="wrap">Junhao Che · Yi Yang · Diana Chu — ORCS 4201 Policy for Privacy Technologies, Columbia University, Fall 2026. Educational tool; not legal advice.</div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
