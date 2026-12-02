@@ -396,7 +396,7 @@
    * PART 2 — USER INTERFACE
    * ===================================================================== */
 
-  const STORE = 'privacy-advisor-state-v1';
+  const STORE = 'privacy-advisor-state-v2';
   let R = null, S = null, D = null, state = null;
 
   const $ = (sel, el) => (el || document).querySelector(sel);
@@ -410,19 +410,26 @@
     return null;
   }
   function freshState() {
-    return { step: 1, active: null, company: defaultsFor(R.companyQuestions), flows: [] };
+    return { screen: 'home', sec: 0, active: null, companyDone: false, company: defaultsFor(R.companyQuestions), flows: [] };
   }
-  function newFlow(name, answers, summary) {
-    return { id: uid(), name: name || 'New data flow', summary: summary || '', answers: Object.assign(defaultsFor(R.flowQuestions), JSON.parse(JSON.stringify(answers || {}))) };
+  function newFlow(name, answers, summary, tpl) {
+    return { id: uid(), name: name || 'My data flow', summary: summary || '', tpl: tpl || null,
+      answers: Object.assign(defaultsFor(R.flowQuestions), JSON.parse(JSON.stringify(answers || {}))) };
   }
   function loadCaseStudy() {
     const cs = S.caseStudy;
     state = freshState();
     state.company = Object.assign(defaultsFor(R.companyQuestions), JSON.parse(JSON.stringify(cs.company)));
-    state.flows = cs.flows.map(k => newFlow(S.templates[k].name, S.templates[k].answers, S.templates[k].summary));
+    state.companyDone = true;
+    state.flows = cs.flows.map(k => newFlow(S.templates[k].name, S.templates[k].answers, S.templates[k].summary, k));
     state.active = state.flows[0].id;
-    state.step = 4;
+    state.screen = 'overview';
     save();
+  }
+  function activeFlow() {
+    let f = state.flows.find(f => f.id === state.active);
+    if (!f && state.flows.length) { f = state.flows[0]; state.active = f.id; }
+    return f;
   }
 
   /* ---------- routing ---------- */
@@ -437,38 +444,59 @@
     if (v === 'rules') main.innerHTML = viewRules();
     if (v === 'flowchart') { main.innerHTML = viewFlowchart(); renderMermaid(); }
     if (v === 'about') main.innerHTML = viewAbout();
-    if (v === 'advisor' && state.step === 4) initCalculators();
+    if (v === 'advisor' && state.screen === 'result') initCalculators();
   }
-
-  /* ---------- advisor ---------- */
-  const STEPS = ['Company profile', 'Data flows', 'Questions per flow', 'Recommendations'];
 
   function viewAdvisor() {
-    const st = state.step;
-    const stepper = `<ol class="stepper">${STEPS.map((s, i) => `
-      <li class="${i + 1 === st ? 'current' : ''} ${i + 1 < st ? 'done' : ''}">
-        <button data-act="step" data-step="${i + 1}" ${i + 1 > 2 && !state.flows.length ? 'disabled' : ''}><span class="num">${i + 1}</span>${s}</button>
-      </li>`).join('')}</ol>`;
-    const toolbar = `<div class="toolbar no-print">
-      <button class="btn ghost" data-act="case">Load case study (LumaMart)</button>
-      <button class="btn ghost" data-act="reset">Start over</button>
-    </div>`;
-    let body = '';
-    if (st === 1) body = stepCompany();
-    if (st === 2) body = stepFlows();
-    if (st === 3) body = stepQuestions();
-    if (st === 4) body = stepResults();
-    return `<div class="advisor-head no-print"><div>
-        <h1>Which privacy technologies does each data flow need?</h1>
-        <p class="lead">Describe your company once, list its data flows, answer five groups of questions per flow (A: data, B: purpose, C: recipients, D: law, E: constraints), and get a recommendation card for each flow.</p>
-      </div>${toolbar}</div>${stepper}${body}`;
+    if (!activeFlow() && ['q', 'result'].includes(state.screen)) state.screen = 'home';
+    if (state.screen === 'overview' && state.flows.length === 0) state.screen = 'home';
+    switch (state.screen) {
+      case 'company': return screenCompany();
+      case 'pick': return screenPick();
+      case 'q': return screenQuestions();
+      case 'result': return screenResult();
+      case 'overview': return screenOverview();
+      default: return screenHome();
+    }
   }
 
+  /* ---------- screen: home ---------- */
+  function screenHome() {
+    const saved = state.flows.length ? `<section class="panel">
+        <h2>Your data flows</h2>
+        <ul class="saved">${state.flows.map(f => `<li>
+          <span class="saved-name">${esc(f.name)}</span>
+          <span class="saved-act">
+            <button class="btn small" data-act="view" data-id="${f.id}">View plan</button>
+            <button class="btn small ghost" data-act="edit" data-id="${f.id}">Edit answers</button>
+            <button class="link danger" data-act="del" data-id="${f.id}">Remove</button>
+          </span></li>`).join('')}</ul>
+        <div class="row-gap">
+          <button class="btn" data-act="addflow">+ Check another data flow</button>
+          ${state.flows.length > 1 ? '<button class="btn ghost" data-act="overview">Compare all flows</button>' : ''}
+          <button class="link" data-act="reset">Start over</button>
+        </div></section>` : '';
+    return `<section class="hero">
+        <h1>Find the right privacy protections for your e-commerce data</h1>
+        <p class="lead">Answer a few questions about one way your company uses customer data. You get a short, prioritized privacy plan, with the reasons for each step and how to implement it.</p>
+        <div class="hero-actions">
+          <button class="btn primary big" data-act="start">${state.flows.length ? 'Check a new data flow' : 'Start'} →</button>
+          <button class="btn big" data-act="case">See an example (LumaMart)</button>
+        </div>
+        <ol class="how">
+          <li><span class="how-n">1</span><b>Your company</b><span>3 quick questions: where your customers are.</span></li>
+          <li><span class="how-n">2</span><b>One data flow</b><span>Pick a common case (payments, dashboards, ads…) and check 5 short pages of answers.</span></li>
+          <li><span class="how-n">3</span><b>Your privacy plan</b><span>What to do, why, and how, in three layers: legal basics, protecting the data, protecting what leaves the company.</span></li>
+        </ol>
+      </section>${saved}`;
+  }
+
+  /* ---------- screen: company ---------- */
   function questionHTML(q, val, scope) {
     const name = `${scope}:${q.id}`;
-    let input = '';
+    let input;
     if (q.type === 'text' || q.type === 'number') {
-      input = `<input class="input" type="${q.type}" ${q.min !== undefined ? `min="${q.min}"` : ''} data-q="${q.id}" data-scope="${scope}" value="${esc(val)}" placeholder="${q.type === 'number' ? 'e.g. 100000' : ''}">`;
+      input = `<input class="input" type="${q.type}" ${q.min !== undefined ? `min="${q.min}"` : ''} data-q="${q.id}" data-scope="${scope}" value="${esc(val)}" placeholder="${q.type === 'number' ? 'e.g. 100000' : 'Optional'}">`;
     } else {
       const multi = q.type === 'multi';
       input = `<div class="chips" role="${multi ? 'group' : 'radiogroup'}">${q.options.map(o => {
@@ -479,97 +507,207 @@
         </label>`;
       }).join('')}</div>`;
     }
-    return `<div class="q" id="q-${q.id}">
+    return `<div class="q">
       <div class="q-label">${esc(q.label)}${q.type === 'multi' ? ' <span class="muted">(choose all that apply)</span>' : ''}</div>
-      ${q.help ? `<div class="q-help"><span class="why">Why we ask</span> ${esc(q.help)}</div>` : ''}
       ${input}
+      ${q.help ? `<details class="help"><summary>Why we ask</summary><p>${esc(q.help)}</p></details>` : ''}
     </div>`;
   }
 
-  function stepCompany() {
+  function screenCompany() {
     const a = Object.assign({}, state.company);
     const qs = R.companyQuestions.filter(q => !q.showIf || test(q.showIf, a));
-    return `<section class="panel">
-      <h2>Step 1 · Company profile</h2>
-      <p class="muted">Answered once; applies to every data flow.</p>
+    return `<section class="panel narrow">
+      <div class="eyebrow">Step 1 of 3</div>
+      <h1>About your company</h1>
+      <p class="muted">Asked once. This decides which privacy laws apply.</p>
       ${qs.map(q => questionHTML(q, state.company[q.id], 'co')).join('')}
-      <div class="nav-row"><span></span><button class="btn primary" data-act="step" data-step="2">Next: data flows →</button></div>
+      <div class="nav-row"><button class="btn ghost" data-act="home">← Back</button>
+        <button class="btn primary" data-act="company-next" ${arr(state.company.co_jur).length ? '' : 'disabled'}>Next →</button></div>
     </section>`;
   }
 
-  function flowComplete(f) {
-    return arr(f.answers.data).length > 0 && arr(f.answers.purpose).length > 0 && arr(f.answers.recipients).length > 0;
-  }
-
-  function stepFlows() {
-    const tpl = Object.entries(S.templates).map(([k, t]) => `<option value="${k}">${esc(t.name)}</option>`).join('');
-    const list = state.flows.length ? state.flows.map((f, i) => `
-      <li class="flow-item">
-        <span class="flow-num">${i + 1}</span>
-        <input class="input flow-name" data-flowname="${f.id}" value="${esc(f.name)}" aria-label="Flow name">
-        <span class="status ${flowComplete(f) ? 'ok' : 'todo'}">${flowComplete(f) ? 'answered' : 'needs answers'}</span>
-        <button class="btn small" data-act="edit" data-id="${f.id}">Answer questions</button>
-        <button class="btn small ghost" data-act="dup" data-id="${f.id}" title="Duplicate">Duplicate</button>
-        <button class="btn small danger" data-act="del" data-id="${f.id}" title="Delete">Delete</button>
-      </li>`).join('') : `<li class="empty">No data flows yet. Add one below, or start from a template.</li>`;
+  /* ---------- screen: pick a flow ---------- */
+  function screenPick() {
+    const jur = arr(state.company.co_jur).map(v => D.opt('co_jur', v).replace(/ \(.*\)/, '')).join(', ');
+    const tiles = Object.entries(S.templates).map(([k, t]) => `
+      <button class="tile" data-act="pick" data-key="${k}"><b>${esc(t.name)}</b><span>${esc(t.summary)}</span></button>`).join('');
     return `<section class="panel">
-      <h2>Step 2 · Data flows</h2>
-      <p class="muted">A data flow is one way information moves through the company (collected, stored, processed or shared) for one purpose. One company needs different protections for different flows, so each flow is evaluated separately.</p>
-      <ul class="flow-list">${list}</ul>
-      <div class="add-row">
-        <div class="add-box">
-          <label class="small-label">Add a blank flow</label>
-          <div class="inline"><input id="newFlowName" class="input" placeholder="e.g. Email marketing to past buyers"><button class="btn" data-act="add">Add</button></div>
-        </div>
-        <div class="add-box">
-          <label class="small-label">…or start from a template</label>
-          <div class="inline"><select id="tplSel" class="input">${tpl}</select><button class="btn" data-act="addtpl">Add template</button></div>
+      <div class="eyebrow">Step 2 of 3</div>
+      <h1>Which data flow do you want to check?</h1>
+      <p class="muted">A data flow is one way customer data is collected, used or shared, for one purpose. Each flow needs different protection, so you check them one at a time. Picking a common case pre-fills the answers; you can change them on the next pages.</p>
+      <p class="small">Company: ${esc(jur || '—')} · <button class="link" data-act="company">edit</button></p>
+      <div class="tiles">${tiles}
+        <div class="tile blank"><b>Something else</b><span>Start with empty answers.</span>
+          <div class="inline"><input id="blankName" class="input" placeholder="Name, e.g. Email marketing"><button class="btn small primary" data-act="pick-blank">Start</button></div>
         </div>
       </div>
-      <div class="nav-row"><button class="btn ghost" data-act="step" data-step="1">← Back</button>
-        <button class="btn primary" data-act="step" data-step="3" ${state.flows.length ? '' : 'disabled'}>Next: answer questions →</button></div>
+      <div class="nav-row"><button class="btn ghost" data-act="${state.flows.length ? 'home' : 'company'}">← Back</button><span></span></div>
     </section>`;
   }
 
-  function activeFlow() {
-    let f = state.flows.find(f => f.id === state.active);
-    if (!f && state.flows.length) { f = state.flows[0]; state.active = f.id; }
-    return f;
-  }
+  /* ---------- screen: questions (one section per page) ---------- */
+  const SECS = ['A', 'B', 'C', 'D', 'E'];
+  const REQUIRED = { A: 'data', B: 'purpose', C: 'recipients' };
+  const sectionOk = (f, sid) => !REQUIRED[sid] || arr(f.answers[REQUIRED[sid]]).length > 0;
+  const flowComplete = f => SECS.every(s => sectionOk(f, s));
 
-  function flowTabs(stepTarget) {
-    return `<div class="tabs no-print">${state.flows.map((f, i) => `
-      <button class="tab ${f.id === state.active ? 'on' : ''}" data-act="${stepTarget}" data-id="${f.id}">
-        <span class="flow-num">${i + 1}</span>${esc(f.name)}${flowComplete(f) ? '' : ' <span class="dot" title="Needs answers"></span>'}</button>`).join('')}</div>`;
-  }
-
-  function stepQuestions() {
+  function screenQuestions() {
     const f = activeFlow();
-    if (!f) return `<section class="panel"><p>Add a data flow first.</p></section>`;
+    const sid = SECS[state.sec] || 'A';
     const a = derive(R, state.company, f.answers);
-    const idx = state.flows.indexOf(f);
-    const sections = Object.entries(R.sections).map(([sid, sname]) => {
-      const qs = R.flowQuestions.filter(q => q.section === sid && (!q.showIf || test(q.showIf, a)));
-      return `<div class="qsection"><h3><span class="sec-letter">${sid}</span>${esc(sname)}</h3>${qs.map(q => questionHTML(q, f.answers[q.id], 'flow')).join('')}</div>`;
-    }).join('');
-    const next = idx < state.flows.length - 1
-      ? `<button class="btn primary" data-act="qflow" data-id="${state.flows[idx + 1].id}">Next flow: ${esc(state.flows[idx + 1].name)} →</button>`
-      : `<button class="btn primary" data-act="step" data-step="4">See recommendations →</button>`;
-    return `${flowTabs('qflow')}
-    <section class="panel">
-      <h2>Step 3 · ${esc(f.name)}</h2>
-      ${f.summary ? `<p class="muted">${esc(f.summary)}</p>` : ''}
-      ${flowComplete(f) ? '' : '<p class="warn">Choose at least one option for data (A), purpose (B) and recipients (C).</p>'}
-      ${sections}
-      <div class="nav-row"><button class="btn ghost" data-act="step" data-step="2">← Data flows</button>${next}</div>
+    const qs = R.flowQuestions.filter(q => q.section === sid && (!q.showIf || test(q.showIf, a)));
+    const ok = sectionOk(f, sid);
+    const last = state.sec === SECS.length - 1;
+    const progress = SECS.map((s, i) => `<button class="seg ${i === state.sec ? 'on' : ''} ${i < state.sec ? 'done' : ''}" data-act="sec" data-sec="${i}">
+      <span class="seg-bar"></span><span class="seg-l">${s} · ${esc(R.sections[s])}</span></button>`).join('');
+    return `<section class="panel narrow">
+      <div class="eyebrow">Step 3 of 3 · Page ${state.sec + 1} of 5</div>
+      <div class="flow-title"><input class="input title-input" data-flowname="${f.id}" value="${esc(f.name)}" aria-label="Data flow name"></div>
+      <div class="progress">${progress}</div>
+      ${f.tpl && state.sec === 0 ? `<p class="note">We pre-filled answers for this example. Check them and change anything that does not match your situation.</p>` : ''}
+      <h2 class="sec-h"><span class="sec-letter">${sid}</span>${esc(R.sections[sid])}</h2>
+      ${qs.map(q => questionHTML(q, f.answers[q.id], 'flow')).join('')}
+      <div class="nav-row">
+        <button class="btn ghost" data-act="prev">← Back</button>
+        <span class="row-gap">${ok ? '' : '<span class="hint">Choose at least one option above</span>'}
+        <button class="btn primary" data-act="next" ${ok ? '' : 'disabled'}>${last ? 'See my privacy plan →' : 'Next →'}</button></span>
+      </div>
     </section>`;
   }
 
-  /* ---------- results ---------- */
+  /* ---------- screen: result ---------- */
   function computeAll() {
     return state.flows.map(f => ({ flow: f, res: flowComplete(f) ? run(R, state.company, f.answers) : null }));
   }
 
+  const LAYER_TITLE = { 1: 'Legal basics', 2: 'Protect the data you hold', 3: 'Protect what leaves the company' };
+
+  function techBody(r, flowId) {
+    const t = R.technologies[r.id];
+    const isDP = ['dp_central', 'dp_synth'].includes(r.id);
+    return `<div class="tech-body">
+        <div class="why-box"><div class="h4">Why this is in your plan</div><ul>${r.reasons.map(x => `<li>${esc(x.because)}
+          ${x.facts.length ? `<div class="facts">Because you answered: ${x.facts.map(f => `<span class="fact">${esc(f)}</span>`).join(' ')}</div>` : ''}
+          <span class="rule-id" title="${esc(x.source || '')}">${esc(x.rule)}</span></li>`).join('')}</ul></div>
+        ${r.cautions.length ? `<div class="caution"><b>Caution.</b> ${r.cautions.map(esc).join(' ')}</div>` : ''}
+        <div class="two">
+          <div><div class="h4">How it works</div><p>${esc(t.how)}</p><p class="example"><b>Example.</b> ${esc(t.example)}</p></div>
+          <div><div class="h4">How to implement it</div>
+            ${r.params.length ? `<dl class="params">${r.params.map(p => `<dt>${esc(p.key)}</dt><dd>${esc(p.value)}</dd>`).join('')}</dl>` : ''}
+            <ol class="steps">${t.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol>
+          </div>
+        </div>
+        ${isDP ? calculatorHTML(flowId + '-' + r.id) : ''}
+        <div class="two small">
+          <div><div class="h4 ok">Protects against</div><ul>${t.protects.map(s => `<li>${esc(s)}</li>`).join('')}</ul></div>
+          <div><div class="h4 no">Does not protect against</div><ul>${t.notProtects.map(s => `<li>${esc(s)}</li>`).join('')}</ul></div>
+        </div>
+        <div class="sources">Sources: ${t.sources.map(esc).join('; ')}</div>
+      </div>`;
+  }
+
+  function itemHTML(r, flowId) {
+    const t = R.technologies[r.id];
+    return `<details class="item">
+      <summary>
+        <span class="dot ${r.priority}"></span>
+        <span class="item-main"><span class="item-top"><b>${esc(t.name)}</b><span class="badge ${r.priority}">${PRI_LABEL[r.priority]}</span><span class="cat">${esc(t.category)}</span></span>
+          <span class="item-action">${esc(t.action || '')}</span></span>
+        <span class="more">Details</span>
+      </summary>${techBody(r, flowId)}</details>`;
+  }
+
+  function flowSwitcher(current) {
+    if (state.flows.length < 2) return '';
+    return `<div class="switcher no-print"><span class="muted small">Your flows:</span>
+      ${state.flows.map(f => `<button class="tab ${current === f.id ? 'on' : ''}" data-act="view" data-id="${f.id}">${esc(f.name)}</button>`).join('')}
+      <button class="tab ${current === 'overview' ? 'on' : ''}" data-act="overview">Compare all</button></div>`;
+  }
+
+  function planHTML(f, res) {
+    const nReq = res.list.filter(r => r.priority === 'required').length;
+    const layers = [1, 2, 3].map(L => {
+      const items = res.list.filter(r => R.technologies[r.id].layer === L);
+      return `<div class="plan-layer L${L}">
+        <div class="plan-h"><span class="plan-n">${L}</span><div><b>${LAYER_TITLE[L]}</b><span>${esc(R.layers[L].desc)}</span></div></div>
+        ${items.length ? items.map(r => itemHTML(r, f.id)).join('') : '<p class="muted pad">Nothing extra needed here for this flow.</p>'}
+      </div>`;
+    }).join('');
+    const avoid = res.avoid.length ? `<div class="box avoid-box"><div class="h4">Don't rely on these for this flow</div><ul>${res.avoid.map(v => `<li><b>${esc(v.label || (R.technologies[v.id] && R.technologies[v.id].name) || v.id)}.</b> ${esc(v.why[0])}</li>`).join('')}</ul></div>` : '';
+    const risks = res.notes.risk.length ? `<div class="box note-risk"><div class="h4">Decide this first</div><ul>${res.notes.risk.map(n => `<li>${esc(n.text)}</li>`).join('')}</ul></div>` : '';
+    const acc = (title, items, cls) => items.length ? `<details class="acc ${cls || ''}"><summary>${title} <span class="count">${items.length}</span></summary><ul>${items.join('')}</ul></details>` : '';
+    const a = res.answers;
+    const answersList = R.flowQuestions.filter(q => a[q.id] !== undefined).map(q =>
+      `<li><span class="muted">${esc(SHORT[q.id])}:</span> ${esc(arr(a[q.id]).map(v => q.options ? D.opt(q.id, v) : Number(v).toLocaleString('en-US')).join(', ') || '—')}</li>`);
+    return `<div class="plan-summary">
+        <div class="big-num">${res.list.length}</div>
+        <div><b>steps in your plan</b><span class="muted">${nReq} essential · ${res.list.length - nReq} recommended or optional. Open <i>Details</i> on any step for the reasons, parameters and implementation guidance.</span></div>
+      </div>
+      ${risks}
+      ${layers}
+      ${avoid}
+      ${acc('Legal notes', res.notes.legal.map(n => `<li>${esc(n.text)}</li>`), 'note-legal')}
+      ${acc('Trust, fairness and transparency', res.notes.social.map(n => `<li>${esc(n.text)}</li>`), 'note-social')}
+      ${acc('What this plan does not protect against', res.residual.map(r => `<li>${esc(r.text)} <span class="muted">(${esc(R.technologies[r.tech].name)})</span></li>`))}
+      ${acc('Your answers', answersList)}
+      <p class="fired">Rules applied: ${res.fired.join(', ')}</p>`;
+  }
+
+  function screenResult() {
+    const f = activeFlow();
+    if (!flowComplete(f)) {
+      return `<section class="panel narrow"><h1>${esc(f.name)}</h1><p class="warn">Some answers are missing (data, purpose or recipients).</p>
+        <button class="btn primary" data-act="edit" data-id="${f.id}">Finish the questions</button></section>`;
+    }
+    const res = run(R, state.company, f.answers);
+    return `${flowSwitcher(f.id)}
+      <section class="panel result" id="card-${f.id}">
+        <div class="card-h"><div>
+            <div class="eyebrow">Your privacy plan${state.company.co_name ? ' · ' + esc(state.company.co_name) : ''}</div>
+            <h1>${esc(f.name)}</h1>${f.summary ? `<p class="muted">${esc(f.summary)}</p>` : ''}</div>
+          <div class="actions no-print">
+            <button class="btn small" data-act="edit" data-id="${f.id}">Edit answers</button>
+            <button class="btn small" data-act="print">Print / PDF</button>
+            <button class="btn small ghost" data-act="expand" data-id="${f.id}">Open all details</button>
+          </div></div>
+        ${planHTML(f, res)}
+      </section>
+      <div class="next-box no-print">
+        <button class="btn primary" data-act="addflow">+ Check another data flow</button>
+        ${state.flows.length > 1 ? '<button class="btn" data-act="overview">Compare all flows</button>' : ''}
+        <button class="btn ghost" data-act="md">Download report (.md)</button>
+        <button class="btn ghost" data-act="home">Home</button>
+      </div>
+      <p class="disclaimer">Starting points based on course material, regulations and industry guidance. Not legal advice.</p>`;
+  }
+
+  /* ---------- screen: overview of all flows ---------- */
+  function screenOverview() {
+    const all = computeAll();
+    const co = state.company;
+    return `${flowSwitcher('overview')}
+      <section class="panel">
+        <div class="card-h"><div><div class="eyebrow">All data flows${co.co_name ? ' · ' + esc(co.co_name) : ''}</div>
+          <h1>Which protections does each flow need?</h1>
+          <p class="muted">Customers in: ${arr(co.co_jur).map(v => esc(D.opt('co_jur', v))).join(', ') || '—'}. Click a flow to see its plan.</p></div>
+          <div class="actions no-print">
+            <button class="btn small" data-act="md">Download full report (.md)</button>
+            <button class="btn small ghost" data-act="export">Export answers</button>
+            <label class="btn small ghost">Import<input type="file" accept="application/json" id="importFile" hidden></label>
+          </div></div>
+        ${matrixHTML(all)}
+        <div class="flow-cards">${all.map((x, i) => {
+          const n = x.res ? x.res.list.length : 0;
+          const l3 = x.res ? x.res.list.filter(r => R.technologies[r.id].layer === 3).map(r => R.technologies[r.id].name) : [];
+          return `<button class="tile" data-act="view" data-id="${x.flow.id}"><b>${i + 1}. ${esc(x.flow.name)}</b>
+            <span>${x.res ? `${n} steps · key output protection: ${esc(l3.join(', ') || 'none needed (Layers 1-2 suffice)')}` : 'Answers incomplete'}</span></button>`;
+        }).join('')}</div>
+      </section>
+      <div class="next-box no-print"><button class="btn primary" data-act="addflow">+ Check another data flow</button><button class="btn ghost" data-act="home">Home</button></div>`;
+  }
+
+  /* ---------- result helpers ---------- */
   const PRI_ICON = { required: '●', recommended: '◐', consider: '○' };
 
   function matrixHTML(all) {
@@ -578,7 +716,7 @@
     all.forEach(x => x.res && x.res.avoid.forEach(v => { if (R.technologies[v.id]) used.add(v.id); }));
     const techs = Object.keys(R.technologies).filter(t => used.has(t))
       .sort((x, y) => R.technologies[x].layer - R.technologies[y].layer);
-    const head = techs.map(t => `<th class="rot"><div><span>${esc(R.technologies[t].name)}</span></div></th>`).join('');
+    const head = techs.map(t => `<th class="rot"><div><span>${esc(R.technologies[t].name.replace(/ℓ/g, 'l'))}</span></div></th>`).join('');
     const rows = all.map((x, i) => {
       const cells = techs.map(t => {
         if (!x.res) return '<td></td>';
@@ -587,7 +725,7 @@
         if (x.res.avoid.some(v => v.id === t)) return `<td class="cell avoid" title="Not recommended">✕</td>`;
         return '<td></td>';
       }).join('');
-      return `<tr><th class="rowh"><a href="#advisor" data-act="jump" data-id="${x.flow.id}">${i + 1}. ${esc(x.flow.name)}</a></th>${cells}</tr>`;
+      return `<tr><th class="rowh"><a href="#advisor" data-act="view" data-id="${x.flow.id}">${i + 1}. ${esc(x.flow.name)}</a></th>${cells}</tr>`;
     }).join('');
     const layerRow = (() => {
       let out = '<tr class="layer-row"><td></td>', cur = null, span = 0;
@@ -600,41 +738,6 @@
       <p class="legend"><span class="cell required">●</span> Essential &nbsp; <span class="cell recommended">◐</span> Recommended &nbsp; <span class="cell consider">○</span> Consider &nbsp; <span class="cell avoid">✕</span> Not recommended</p>`;
   }
 
-  function answerChips(a) {
-    const show = ['data', 'purpose', 'recipients'];
-    return show.map(q => `<div class="kv"><span class="k">${esc(SHORT[q])}</span> ${arr(a[q]).map(v => `<span class="tag">${esc(D.opt(q, v))}</span>`).join('')}</div>`).join('') +
-      `<div class="kv"><span class="k">Trust</span> <span class="tag">${esc(D.opt('user_trust', a.user_trust))}</span>
-       <span class="k">Accuracy</span> <span class="tag">${esc(D.opt('accuracy', a.accuracy))}</span>
-       <span class="k">Customers</span> <span class="tag">${Number(a.n).toLocaleString('en-US')}</span></div>`;
-  }
-
-  function techBlock(r, flowId) {
-    const t = R.technologies[r.id];
-    const isDP = ['dp_central', 'dp_synth'].includes(r.id);
-    const open = t.layer === 3 || r.id === 'tokenization' || r.cautions.length > 0;
-    return `<details class="tech"${open ? ' open' : ''}>
-      <summary><span class="badge ${r.priority}">${PRI_LABEL[r.priority]}</span><span class="tname">${esc(t.name)}</span><span class="cat">${esc(t.category)}</span></summary>
-      <div class="tech-body">
-        <div class="why-box"><div class="h4">Why this is recommended for this flow</div><ul>${r.reasons.map(x => `<li>${esc(x.because)}
-          ${x.facts.length ? `<div class="facts">Based on your answers: ${x.facts.map(f => `<span class="fact">${esc(f)}</span>`).join(' ')}</div>` : ''}
-          <span class="rule-id" title="${esc(x.source || '')}">${esc(x.rule)}</span></li>`).join('')}</ul></div>
-        ${r.cautions.length ? `<div class="caution"><b>Caution.</b> ${r.cautions.map(esc).join(' ')}</div>` : ''}
-        <div class="two">
-          <div><div class="h4">How it works</div><p>${esc(t.how)}</p><p class="example"><b>Example.</b> ${esc(t.example)}</p></div>
-          <div><div class="h4">Implementation guidance</div>
-            ${r.params.length ? `<dl class="params">${r.params.map(p => `<dt>${esc(p.key)}</dt><dd>${esc(p.value)}</dd>`).join('')}</dl>` : ''}
-            <ol class="steps">${t.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol>
-          </div>
-        </div>
-        ${isDP ? calculatorHTML(flowId + '-' + r.id) : ''}
-        <div class="two small">
-          <div><div class="h4 ok">Protects against</div><ul>${t.protects.map(s => `<li>${esc(s)}</li>`).join('')}</ul></div>
-          <div><div class="h4 no">Does not protect against</div><ul>${t.notProtects.map(s => `<li>${esc(s)}</li>`).join('')}</ul></div>
-        </div>
-        <div class="sources">Sources: ${t.sources.map(esc).join('; ')}</div>
-      </div>
-    </details>`;
-  }
 
   function calculatorHTML(id) {
     const f = state.flows.find(x => id.startsWith(x.id));
@@ -669,54 +772,6 @@
       ${rel > 1 ? `<div class="stat"><span>Total ε over ${rel} releases/year if the same customers appear each time</span><b>${fmt(eps * rel)}</b></div>` : ''}`;
   }
   function initCalculators() { document.querySelectorAll('.calc').forEach(updateCalc); }
-
-  function flowCard(x, i) {
-    const f = x.flow, res = x.res;
-    if (!res) return `<section class="card"><h2>${i + 1}. ${esc(f.name)}</h2><p class="warn">This flow is missing answers for data, purpose or recipients. <a href="#advisor" data-act="qflow" data-id="${f.id}">Answer the questions</a>.</p></section>`;
-    const layers = [1, 2, 3].map(L => {
-      const items = res.list.filter(r => R.technologies[r.id].layer === L);
-      return `<div class="layer L${L}"><div class="layer-h"><b>${esc(R.layers[L].name)}</b><span>${esc(R.layers[L].desc)}</span></div>
-        ${items.length ? items.map(r => techBlock(r, f.id)).join('') : '<p class="muted pad">Nothing extra needed at this layer for this flow.</p>'}</div>`;
-    }).join('');
-    const glance = [1, 2, 3].map(L => `<div class="glance-col L${L}"><div class="glance-h">${esc(R.layers[L].short)}</div>${res.list.filter(r => R.technologies[r.id].layer === L)
-      .map(r => `<span class="pill ${r.priority}">${PRI_ICON[r.priority]} ${esc(R.technologies[r.id].name)}</span>`).join('') || '<span class="muted">—</span>'}</div>`).join('');
-    const avoid = res.avoid.length ? `<div class="box avoid-box"><div class="h4">Not recommended for this flow</div><ul>${res.avoid.map(v => `<li><b>${esc(v.label || (R.technologies[v.id] && R.technologies[v.id].name) || v.id)}.</b> ${v.why.map(esc).join(' ')}
-        ${v.facts.length ? `<div class="facts">Based on your answers: ${v.facts.map(f => `<span class="fact">${esc(f)}</span>`).join(' ')}</div>` : ''}<span class="rule-id">${v.rules.join(', ')}</span></li>`).join('')}</ul></div>` : '';
-    const noteBox = (kind, title) => res.notes[kind].length ? `<div class="box note-${kind}"><div class="h4">${title}</div><ul>${res.notes[kind].map(n => `<li>${esc(n.text)} <span class="rule-id">${n.rule}</span></li>`).join('')}</ul></div>` : '';
-    return `<section class="card" id="card-${f.id}">
-      <div class="card-h"><div><div class="eyebrow">Recommendation card · flow ${i + 1}</div><h2>${esc(f.name)}</h2>${f.summary ? `<p class="muted">${esc(f.summary)}</p>` : ''}</div>
-        <div class="no-print actions"><button class="btn small ghost" data-act="expand" data-id="${f.id}">Expand all</button><button class="btn small ghost" data-act="collapse" data-id="${f.id}">Collapse all</button><button class="btn small ghost" data-act="qflow" data-id="${f.id}">Edit answers</button></div></div>
-      <div class="answers">${answerChips(res.answers)}</div>
-      <div class="glance">${glance}</div>
-      ${noteBox('risk', 'Conflicts and risks to resolve')}
-      ${layers}
-      ${avoid}
-      <div class="two">${noteBox('legal', 'Legal notes')}${noteBox('social', 'Social considerations: trust, fairness, transparency')}</div>
-      <div class="box residual"><div class="h4">What this solution does not protect (remaining risks)</div><ul>${res.residual.map(r => `<li>${esc(r.text)} <span class="muted">(${esc(R.technologies[r.tech].name)})</span></li>`).join('')}</ul></div>
-      <div class="fired">Rules applied: ${res.fired.join(', ')}</div>
-    </section>`;
-  }
-
-  function stepResults() {
-    const all = computeAll();
-    if (!all.length) return `<section class="panel"><p>Add data flows first.</p></section>`;
-    const co = state.company;
-    return `<section class="panel results-head">
-        <div class="card-h"><div><div class="eyebrow">Report</div><h2>Privacy recommendations${co.co_name ? ' for ' + esc(co.co_name) : ''}</h2>
-          <p class="muted">Customers in: ${arr(co.co_jur).map(v => esc(D.opt('co_jur', v))).join(', ') || '—'}. ${state.flows.length} data flow${state.flows.length > 1 ? 's' : ''}. Generated ${new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}.</p></div>
-          <div class="no-print actions">
-            <button class="btn" data-act="print">Print / save as PDF</button>
-            <button class="btn ghost" data-act="md">Download report (.md)</button>
-            <button class="btn ghost" data-act="export">Export answers (.json)</button>
-            <label class="btn ghost">Import answers<input type="file" accept="application/json" id="importFile" hidden></label>
-          </div></div>
-        <h3>Overview: technologies per data flow</h3>
-        ${matrixHTML(all)}
-        <p class="muted small">Each flow gets three layers of protection: a <b>legal and policy baseline</b>, <b>protection of the data the company holds</b>, and <b>protection of outputs that leave the company</b>. A single technology is rarely enough. The cards below explain each recommendation with the answers that triggered it, suggested parameters and the remaining risks.</p>
-      </section>
-      ${all.map(flowCard).join('')}
-      <p class="disclaimer">This tool gives structured starting points based on course material, regulations and industry guidance. It is not legal advice; confirm legal conclusions with counsel and validate parameters with a privacy engineer.</p>`;
-  }
 
   /* ---------- markdown export ---------- */
   function toMarkdown() {
@@ -923,54 +978,63 @@
   }
 
   /* ---------- events ---------- */
+  function go(screen, extra) {
+    Object.assign(state, { screen }, extra || {});
+    if (location.hash && location.hash !== '#advisor') location.hash = '#advisor';
+  }
+
   function onClick(e) {
+    if (e.target.closest('.brand')) { e.preventDefault(); go('home'); save(); location.hash = '#advisor'; render(); window.scrollTo(0, 0); return; }
     const b = e.target.closest('[data-act]');
-    if (!b) return;
+    if (!b || b.disabled) return;
     const act = b.dataset.act, id = b.dataset.id;
     if (b.tagName === 'A') e.preventDefault();
+    let keepScroll = false;
     switch (act) {
-      case 'step': state.step = Number(b.dataset.step); if (state.step === 3) activeFlow(); break;
+      case 'home': go('home'); break;
+      case 'start': case 'addflow': go(state.companyDone ? 'pick' : 'company'); break;
+      case 'company': go('company'); break;
+      case 'company-next': state.companyDone = true; go('pick'); break;
       case 'case':
-        if (state.flows.length && !confirm('Replace your current answers with the LumaMart case study?')) return;
+        if (state.flows.length && !confirm('Replace your current answers with the LumaMart example?')) return;
         loadCaseStudy(); break;
       case 'reset':
         if (!confirm('Clear all answers and start over?')) return;
         state = freshState(); break;
-      case 'add': {
-        const name = ($('#newFlowName').value || '').trim();
+      case 'pick': {
+        const t = S.templates[b.dataset.key];
+        const f = newFlow(t.name, t.answers, t.summary, b.dataset.key);
+        state.flows.push(f); go('q', { active: f.id, sec: 0 }); break;
+      }
+      case 'pick-blank': {
+        const name = ($('#blankName').value || '').trim();
         const f = newFlow(name || `Data flow ${state.flows.length + 1}`);
-        state.flows.push(f); state.active = f.id; break;
+        state.flows.push(f); go('q', { active: f.id, sec: 0 }); break;
       }
-      case 'addtpl': {
-        const k = $('#tplSel').value, t = S.templates[k];
-        const f = newFlow(t.name, t.answers, t.summary);
-        state.flows.push(f); state.active = f.id; break;
-      }
-      case 'dup': {
-        const src = state.flows.find(f => f.id === id);
-        const f = newFlow(src.name + ' (copy)', src.answers, src.summary);
-        state.flows.splice(state.flows.indexOf(src) + 1, 0, f); break;
-      }
-      case 'del':
-        if (!confirm('Delete this data flow?')) return;
-        state.flows = state.flows.filter(f => f.id !== id);
-        if (!state.flows.length && state.step > 2) state.step = 2;
+      case 'sec': state.sec = Number(b.dataset.sec); break;
+      case 'next':
+        if (state.sec < SECS.length - 1) state.sec++; else go('result');
         break;
-      case 'edit': case 'qflow':
-        state.active = id; state.step = 3;
-        if (location.hash !== '#advisor') { location.hash = '#advisor'; }
-        window.scrollTo(0, 0); break;
-      case 'jump': { const el = document.getElementById('card-' + id); if (el) el.scrollIntoView({ behavior: 'smooth' }); return; }
-      case 'scroll': { const el = document.getElementById(b.dataset.target); if (el) el.scrollIntoView({ behavior: 'smooth' }); return; }
-      case 'print': window.print(); return;
-      case 'expand': case 'collapse':
-        document.querySelectorAll(`#card-${id} details.tech`).forEach(d => { d.open = act === 'expand'; }); return;
-      case 'md': download('privacy-recommendations.md', toMarkdown(), 'text/markdown'); return;
+      case 'prev':
+        if (state.sec > 0) state.sec--; else go(flowComplete(activeFlow()) ? 'result' : 'pick');
+        break;
+      case 'view': go('result', { active: id }); break;
+      case 'overview': go('overview'); break;
+      case 'edit': go('q', { active: id, sec: 0 }); break;
+      case 'del':
+        if (!confirm('Remove this data flow?')) return;
+        state.flows = state.flows.filter(f => f.id !== id); keepScroll = true; break;
+      case 'expand': document.querySelectorAll(`#card-${id} details`).forEach(d => { d.open = true; }); return;
+      case 'print': document.querySelectorAll('#main details').forEach(d => { d.open = true; }); window.print(); return;
+      case 'md': download('privacy-plan.md', toMarkdown(), 'text/markdown'); return;
       case 'export': download('privacy-advisor-answers.json', JSON.stringify({ company: state.company, flows: state.flows }, null, 2), 'application/json'); return;
+      case 'scroll': { const el = document.getElementById(b.dataset.target); if (el) el.scrollIntoView({ behavior: 'smooth' }); return; }
       default: return;
     }
-    save(); render();
-    if (['step', 'case', 'add', 'addtpl'].includes(act)) window.scrollTo(0, 0);
+    save();
+    const y = window.scrollY;
+    render();
+    window.scrollTo(0, keepScroll ? y : 0);
   }
 
   function onChange(e) {
@@ -982,8 +1046,9 @@
           if (!d.company || !Array.isArray(d.flows)) throw new Error('missing company or flows');
           state = freshState();
           state.company = Object.assign(state.company, d.company);
-          state.flows = d.flows.map(f => newFlow(f.name, f.answers, f.summary));
-          state.step = 4; save(); render();
+          state.companyDone = true;
+          state.flows = d.flows.map(f => newFlow(f.name, f.answers, f.summary, f.tpl));
+          state.screen = 'overview'; save(); render();
         } catch (err) { alert('Could not import this file: ' + err.message); }
       });
       return;
@@ -1039,7 +1104,7 @@
         <p>The browser blocked loading <code>rules.json</code> (${esc(err.message)}). Opening <code>index.html</code> directly from disk does not allow this.</p>
         <p>Run a local server in the project folder and open the address it prints:</p>
         <pre>python3 -m http.server 8000\n# then open http://localhost:8000</pre>
-        <p>or use the deployed GitHub Pages / Vercel link.</p></section>`;
+        <p>or use the deployed website link.</p></section>`;
       return;
     }
     D = makeDescriber(R);

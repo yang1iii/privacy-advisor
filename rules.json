@@ -165,6 +165,7 @@
 
   "technologies": {
     "law_minimize": {
+      "action": "Collect and keep only the fields this purpose needs; aggregate as early as possible.",
       "name": "Data minimization & purpose limitation", "category": "Law & policy", "layer": 1,
       "how": "Collect only fields needed for a stated purpose, use them only for that purpose, and aggregate or delete at the earliest point.",
       "example": "A sales dashboard needs order totals per category per week, not customer names: aggregate in the pipeline and drop names before the warehouse.",
@@ -174,6 +175,7 @@
       "sources": ["GDPR Art. 5(1)(b)-(c)", "CPRA §1798.100(c)", "ADPPA §101 (proposed)", "Lecture 1, 19"]
     },
     "law_basis": {
+      "action": "Document the legal basis for this purpose and tell customers clearly (ask for consent where needed).",
       "name": "Lawful basis, notice & consent", "category": "Law & policy", "layer": 1,
       "how": "Each purpose has a documented legal basis (contract, consent, legitimate interest). Customers get a clear notice; where consent is the basis it is specific, informed, freely given and revocable.",
       "example": "Charging a card relies on 'necessary for the contract'; using purchase history for ads relies on opt-in consent.",
@@ -183,6 +185,7 @@
       "sources": ["GDPR Art. 6, 7, 13", "ePrivacy Directive Art. 5(3)", "CCPA notice at collection", "Lecture 17-19"]
     },
     "law_optout": {
+      "action": "Add a “Do Not Sell or Share” link and honor Global Privacy Control signals.",
       "name": "Opt-out of sale / sharing (CCPA/CPRA)", "category": "Law & policy", "layer": 1,
       "how": "California consumers may opt out of the sale of personal information and of 'sharing' for cross-context behavioral advertising, and may limit use of sensitive personal information.",
       "example": "A 'Do Not Sell or Share My Personal Information' link; the browser's Global Privacy Control (GPC) signal is treated as an opt-out.",
@@ -192,6 +195,7 @@
       "sources": ["Cal. Civ. Code §1798.120, 1798.121, 1798.135", "CCPA Regulations §7025, §7026"]
     },
     "law_retention": {
+      "action": "Set a retention period and delete automatically, including on customer request.",
       "name": "Retention limits & deletion rights", "category": "Law & policy", "layer": 1,
       "how": "Each dataset has a retention period and is deleted automatically after it; individual deletion requests are honored across systems, backups and derived data.",
       "example": "Raw clickstream is kept 90 days, then only DP aggregates remain.",
@@ -201,6 +205,7 @@
       "sources": ["GDPR Art. 5(1)(e), 17", "CCPA §1798.105", "COPPA 2025 amendments (written retention policy)", "Lecture 17"]
     },
     "law_contracts": {
+      "action": "Sign contracts with every vendor and recipient: purpose limits, no re-identification, audits.",
       "name": "Data processing & sharing agreements", "category": "Law & policy", "layer": 1,
       "how": "Contracts bind vendors (processors / service providers) and partners (third parties): purpose limits, security duties, no re-identification, sub-processor control, audit rights, deletion at end; plus a transfer mechanism for EU data leaving the EU.",
       "example": "GDPR Art. 28 DPA with the cloud provider; a data-sharing agreement with an advertiser forbidding re-identification and onward sale.",
@@ -210,6 +215,7 @@
       "sources": ["GDPR Art. 28, 44-46", "Cal. Civ. Code §1798.100(d), 1798.140(ag)", "Lecture 18"]
     },
     "law_dpia": {
+      "action": "Write a privacy risk assessment (DPIA) before launch.",
       "name": "Privacy risk assessment (DPIA)", "category": "Law & policy", "layer": 1,
       "how": "A documented assessment of necessity, risks to individuals and mitigations before high-risk processing starts.",
       "example": "Before launching a recommender trained on all purchase histories, assess re-identification, sensitive inferences and fairness.",
@@ -219,6 +225,7 @@
       "sources": ["GDPR Art. 35", "CPRA risk-assessment regulations"]
     },
     "law_coppa": {
+      "action": "Get verifiable parental consent for children under 13 and keep their data out of ads.",
       "name": "Children's privacy (COPPA)", "category": "Law & policy", "layer": 1,
       "how": "For children under 13: verifiable parental consent before collection, collect only what the activity needs, no conditioning participation on extra data, secure and delete.",
       "example": "A kids' product line asks for a parent's verified consent and does not feed children's browsing into ad targeting.",
@@ -228,6 +235,7 @@
       "sources": ["COPPA, 15 U.S.C. §6501-6506; 16 CFR Part 312 (amended 2025)", "Lecture 18"]
     },
     "law_pci": {
+      "action": "Meet PCI DSS, ideally by keeping card numbers off your servers entirely.",
       "name": "PCI DSS compliance program", "category": "Law & policy", "layer": 1,
       "how": "The card industry's security standard for any entity that stores, processes or transmits cardholder data. It is contractual (via card brands / acquirers), not a statute.",
       "example": "An e-commerce site that uses the processor's hosted payment fields can qualify for the short SAQ A questionnaire.",
@@ -237,6 +245,7 @@
       "sources": ["PCI DSS v4.0.1", "Lecture 11"]
     },
     "crypto_transit": {
+      "action": "Use TLS 1.2+ on every connection.",
       "name": "Encryption in transit (TLS)", "category": "Cryptography", "layer": 2,
       "how": "Every connection (browser↔site, service↔service, company↔vendor) uses authenticated encryption, so an eavesdropper (Eve) sees only ciphertext. Public-key crypto sets up a fresh symmetric session key (Lectures 11-12).",
       "example": "HTTPS with TLS 1.3 for checkout; mutual TLS between internal microservices.",
@@ -246,6 +255,7 @@
       "sources": ["RFC 8446 (TLS 1.3)", "PCI DSS req. 4.2", "GDPR Art. 32", "Lecture 11-12"]
     },
     "crypto_rest": {
+      "action": "Encrypt stored data and keep the keys in a KMS/HSM, separate from the data.",
       "name": "Encryption at rest & key management", "category": "Cryptography", "layer": 2,
       "how": "Stored data is encrypted with strong symmetric encryption (e.g. AES-256-GCM). Security rests on the key, not the algorithm (Kerckhoffs's principle, Lecture 11), so key management is the real decision.",
       "example": "Envelope encryption: each table has a data key; data keys are encrypted by a master key held in a cloud KMS or HSM.",
@@ -255,6 +265,7 @@
       "sources": ["NIST SP 800-57 (key management)", "GDPR Art. 32", "PCI DSS req. 3.6-3.7", "Lecture 11-12"]
     },
     "access_control": {
+      "action": "Give least-privilege access and log every lookup of identifiable data.",
       "name": "Access control & audit logging", "category": "Cryptography & security", "layer": 2,
       "how": "Least-privilege, role-based access with logging and review, so that only people who need raw data can see it and misuse leaves a trace.",
       "example": "Analysts see pseudonymized tables; only the support team can look up a single customer, and each lookup is logged with a reason.",
@@ -264,6 +275,7 @@
       "sources": ["GDPR Art. 25, 32", "Lecture 8 (Uber)"]
     },
     "anon_pseudo": {
+      "action": "Replace names and emails with keyed pseudonyms in analytics and shared tables.",
       "name": "Pseudonymization", "category": "Anonymization", "layer": 2,
       "how": "Direct identifiers are replaced by random IDs or a keyed hash (HMAC with a secret key kept separately). Analysts work on pseudonymous tables; re-linking needs the separately held key.",
       "example": "customer_id → HMAC-SHA256(key, customer_id); email and name live only in the account service.",
@@ -273,6 +285,7 @@
       "sources": ["GDPR Art. 4(5), 25, 32, Recital 26", "Lecture 2-3, 5"]
     },
     "anon_kanon": {
+      "action": "Only if record-level data is unavoidable: generalize quasi-identifiers until each group has at least k people.",
       "name": "k-anonymity / ℓ-diversity / t-closeness", "category": "Anonymization", "layer": 3,
       "how": "Generalize or suppress quasi-identifiers so every combination is shared by at least k records (k-anonymity), and each group has at least ℓ well-represented sensitive values (ℓ-diversity) or a distribution close to the overall one (t-closeness).",
       "example": "ZIP 10027 → 100**, age 34 → 30-39; rows in groups smaller than k are suppressed.",
@@ -282,6 +295,7 @@
       "sources": ["Sweeney 2002; Machanavajjhala et al. 2006; Li et al. 2007", "Lecture 2-5"]
     },
     "dp_central": {
+      "action": "Add calibrated noise to every statistic before it is released.",
       "name": "Central differential privacy", "category": "Differential privacy", "layer": 3,
       "how": "The trusted company computes the exact statistic and adds calibrated noise before release: Laplace noise of scale Δf/ε for numeric queries, the Exponential mechanism for choosing among options. Any output is almost equally likely with or without any one person (P[M(D)∈S] ≤ e^ε·P[M(D′)∈S] + δ).",
       "example": "Weekly units sold per category: true count + Lap(1/ε). With ε = 1, the error is under ±3 units with 95% probability.",
@@ -291,6 +305,7 @@
       "sources": ["Dwork, McSherry, Nissim, Smith 2006", "Dwork & Roth 2014", "Lecture 6-10"]
     },
     "dp_local": {
+      "action": "Randomize each customer's data on their device before it is sent.",
       "name": "Local differential privacy", "category": "Differential privacy", "layer": 3,
       "how": "Each device randomizes its own report before sending it (e.g. randomized response), so the company never sees true values. Frequencies are de-biased on the server.",
       "example": "Randomized response with fair coins is ln 3 ≈ 1.1-DP; Google RAPPOR (Chrome) and Apple's emoji / word statistics use local DP.",
@@ -300,6 +315,7 @@
       "sources": ["Warner 1965", "Erlingsson et al. 2014 (RAPPOR)", "Apple 2017", "Lecture 6, 8"]
     },
     "dp_synth": {
+      "action": "Release DP synthetic data instead of real customer rows.",
       "name": "DP synthetic data / DP tables", "category": "Differential privacy", "layer": 3,
       "how": "Instead of releasing real rows, release fake rows generated from a DP model of the data (or a set of DP marginal tables), so record-level consumers get realistic data with a formal guarantee.",
       "example": "A research partner receives 1M synthetic orders that keep category × region × month patterns, generated with ε = 1.",
@@ -309,6 +325,7 @@
       "sources": ["Census 2020 TopDown (Lecture 9)", "Dwork & Roth 2014"]
     },
     "dp_ml": {
+      "action": "Train the model with DP-SGD so it cannot memorize individual customers.",
       "name": "DP model training (DP-SGD)", "category": "Differential privacy", "layer": 3,
       "how": "During training, clip each example's (or user's) gradient to norm C and add Gaussian noise before the update, so the model cannot memorize any one customer.",
       "example": "A recommendation model trained with DP-SGD will not reproduce a specific customer's rare purchase sequence.",
@@ -318,6 +335,7 @@
       "sources": ["Abadi et al. 2016", "Carlini et al. 2019 (memorization)", "Lecture 17"]
     },
     "crypto_psi": {
+      "action": "Match customer lists with private set intersection instead of exchanging them.",
       "name": "Private set intersection (PSI)", "category": "Cryptography", "layer": 3,
       "how": "Two parties learn which items (e.g. customer emails) they have in common, or only how many, without revealing the rest of their lists.",
       "example": "The marketplace and an advertiser learn the number of ad viewers who later purchased, without exchanging customer lists.",
@@ -327,6 +345,7 @@
       "sources": ["Lecture 13-14", "Ion et al. 2020 (Google private join-and-compute)"]
     },
     "crypto_mpc": {
+      "action": "Compute joint results on secret shares, so neither company sees the other's data.",
       "name": "Secure multiparty computation (MPC)", "category": "Cryptography", "layer": 3,
       "how": "Each party splits its input into random secret shares; servers compute on shares and reconstruct only the final result. Nobody sees anyone else's input (Lectures 13-14).",
       "example": "Boston Women's Workforce Council: employers learned aggregate pay gaps without revealing their own payroll.",
@@ -336,6 +355,7 @@
       "sources": ["Yao 1982; GMW 1987; BGW 1988", "Lecture 13-15 (BWWC)"]
     },
     "crypto_e2e": {
+      "action": "Encrypt on the customer's device with keys the platform does not hold.",
       "name": "Client-side / end-to-end encryption", "category": "Cryptography", "layer": 2,
       "how": "Data is encrypted on the customer's device with keys the platform does not hold, so the platform stores only ciphertext.",
       "example": "Saved private notes or a medical-related wishlist encrypted with a key derived on the customer's device.",
@@ -345,6 +365,7 @@
       "sources": ["Lecture 11-12", "Lecture 18 (government access)"]
     },
     "tokenization": {
+      "action": "Replace card numbers with tokens from your payment processor.",
       "name": "Tokenization", "category": "Additional technology", "layer": 2,
       "how": "A sensitive value (e.g. a card number) is replaced by a token that has no mathematical relation to it (vault-based) or is produced by keyed format-preserving encryption (vaultless). Only the token service can map back.",
       "example": "The processor returns tok_8F3k... for the card; the marketplace stores only the token and the last 4 digits and charges the token for repeat purchases.",
@@ -354,6 +375,7 @@
       "sources": ["PCI SSC Tokenization Guidelines", "PCI DSS v4.0.1 req. 3.5", "NIST SP 800-38G"]
     },
     "fl": {
+      "action": "Train on customers' devices and collect only securely aggregated, noisy model updates.",
       "name": "Federated learning (+ secure aggregation + DP)", "category": "Additional technology", "layer": 3,
       "how": "The model is trained on customers' devices; only model updates are sent. Secure aggregation (an MPC protocol) means the server sees only the sum of many updates, and DP noise on the sum prevents memorization.",
       "example": "On-device next-item suggestions in the mobile app: each phone improves the shared model from its own browsing, raw histories never leave the phone.",

@@ -6,15 +6,17 @@ An interactive website that helps an e-commerce company choose privacy-preservin
 
 ## How it works
 
-1. **Company profile**: where the customers are (GDPR / CCPA), whether CCPA thresholds are met, and whether the site serves children (COPPA).
-2. **Data flows**: list the flows (e.g. card payments, merchant dashboards, partner sharing) or start from templates.
-3. **Questions per flow**, in five groups: A Data · B Purpose & output · C Recipients & trust · D Law & policy · E Practical constraints. Every question explains why it is asked.
-4. **Recommendation card per flow**, organized in three layers:
-   - Layer 1: legal and policy baseline
-   - Layer 2: protecting the data at rest, in transit and in use
-   - Layer 3: protecting outputs that leave the company
+1. **Home**: *Start*, or *See an example (LumaMart)*.
+2. **Your company** (one screen, 3 questions): where the customers are (GDPR / CCPA), the CCPA threshold, and children (COPPA).
+3. **Pick a data flow**: click a common case (payments, merchant dashboards, recommendations, ad partners, …), which pre-fills the answers, or start blank.
+4. **Five short pages** of questions, one per group: A Data · B Purpose & output · C Recipients & trust · D Law & policy · E Practical constraints. "Why we ask" opens on click.
+5. **Your privacy plan**: a short, prioritized checklist in three layers:
+   - Layer 1: legal basics
+   - Layer 2: protect the data you hold
+   - Layer 3: protect what leaves the company
 
-   Each recommended technology shows its priority (Essential / Recommended / Consider), *why* it was chosen (with the answers that triggered it and the rule ID), suggested parameters (ε, δ, privacy budget, k and ℓ, token design, key management, FL configuration…), how it works, and what it does not protect. Each card also lists "not recommended" technologies with reasons, legal notes, social considerations (trust, fairness, transparency), conflicts, and the remaining risks. DP cards include an interactive privacy–accuracy calculator.
+   Each step is one line; **Details** shows why it was chosen (with the answers that triggered it and the rule ID), suggested parameters (ε, δ, privacy budget, k and ℓ, token design, key management, FL configuration…), how it works, and what it does not protect. DP steps include a privacy–accuracy calculator. The plan also lists "don't rely on these" technologies, plus collapsible legal notes, trust and fairness notes, and remaining risks.
+6. **Check another data flow**, or **Compare all flows** in an overview table.
 
 Other pages:
 - **Technologies**: catalog of all 22 techniques.
@@ -22,7 +24,7 @@ Other pages:
 - **Flowchart**: a printable Mermaid flowchart of the main decision path.
 - **About**: how the criteria were chosen, limitations, and references.
 
-The **Load case study (LumaMart)** button loads the hypothetical marketplace used in the paper (Section 6), with four flows: purchasing trends, recommendations, partner sharing and payments. Results can be printed or saved as PDF, downloaded as Markdown, or exported and imported as JSON.
+The **See an example (LumaMart)** button loads the hypothetical marketplace used in the paper (Section 6), with four flows: purchasing trends, recommendations, partner sharing and payments. Results can be printed or saved as PDF, downloaded as Markdown, or exported and imported as JSON.
 
 ## Files
 
