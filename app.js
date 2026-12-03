@@ -228,7 +228,7 @@
       const err = Math.log(20) / t.pick;
       return `ε ≈ ${t.lo}–${t.hi} per release (${t.tier}); start at ε = ${t.pick}. ` +
         `For a count query (Δf = 1) the noise is Lap(1/ε) = Lap(${fmt(1 / t.pick)}): the error is within ±${fmt(err)} with 95% probability (ln(1/β)·Δf/ε, β = 0.05). ` +
-        `Context: theory suggests ε ≤ 1; deployments use 1-10; smaller ε means stronger privacy and more noise. Tune with the calculator below.`;
+        `For reference: ε ≤ 1 is considered strong privacy, and most production deployments use 1–10. Lower ε means stronger privacy and more noise; use the calculator below to see the trade-off.`;
     },
 
     delta(a) {
@@ -681,7 +681,7 @@
         <button class="btn ghost" data-act="md">Download report (.md)</button>
         <button class="btn ghost" data-act="home">Home</button>
       </div>
-      <p class="disclaimer">Starting points based on course material, regulations and industry guidance. Not legal advice.</p>`;
+      <p class="disclaimer">Recommendations are starting points based on privacy research, regulations and industry practice. Not legal advice.</p>`;
   }
 
   /* ---------- screen: overview of all flows ---------- */
@@ -832,7 +832,7 @@
     const cats = {};
     Object.entries(R.technologies).forEach(([id, t]) => { (cats[t.category] = cats[t.category] || []).push([id, t]); });
     return `<section class="panel guide-intro"><div class="eyebrow">Supporting documentation</div><h1>Understand your privacy plan</h1>
-      <p class="lead">All four course topics (anonymization, differential privacy, cryptography, law and policy) plus two additional technologies from our own research: <b>tokenization</b> and <b>federated learning</b>. Each one is a category of techniques with its own implementation decisions.</p>
+      <p class="lead">This guide covers the main families of privacy technology (anonymization, differential privacy, cryptography, and legal and policy controls), plus <b>tokenization</b> and <b>federated learning</b>. Each family contains several techniques with their own implementation choices.</p>
       <div class="guide-steps"><div><b>1. Describe the flow</b><span>Identify what data you use, why, and who receives it.</span></div><div><b>2. Review the plan</b><span>Rules match your answers to safeguards and explain the trade-offs.</span></div><div><b>3. Make a decision</b><span>Check implementation details, residual risks and obligations with your team.</span></div></div>
       <div class="reading-guide"><b>Why recommendations differ</b><p>A payment flow may need tokenization to reduce exposure of card numbers, while a shared aggregate dashboard may need differential privacy to limit what statistics reveal. A control protects a particular stage of the flow; combining controls is often necessary.</p><p>For example, encryption protects data in transit or storage, but a person authorized to decrypt it can still see it. Differential privacy instead limits the influence of one person on a statistical release; it does not secure the underlying database.</p></div>
       <details class="technical-primer"><summary>Technical background: what a privacy guarantee means</summary><div><p>For differential privacy, compare two neighboring datasets that differ in one person's contribution. An (ε, δ)-differentially private mechanism bounds the probability of any output on one dataset by e<sup>ε</sup> times its probability on the other, plus δ. Smaller ε generally means a stronger bound; δ allows a small failure probability. The guarantee depends on defining a person’s contribution and bounding its sensitivity.</p><p>For a count with sensitivity 1, the Laplace mechanism adds noise with scale 1/ε. Releasing many answers consumes privacy budget through composition; repeated releases cannot be treated as independent free disclosures. Noise may make small-group statistics unreliable, so check utility and subgroup impacts before release.</p><p>By contrast, k-anonymity groups records so each combination of selected quasi-identifiers appears at least k times. This does not by itself prevent inference when people in a group share a sensitive value, or protect against attributes omitted from the model. Encryption and tokenization address access to data, while anonymization and differential privacy address different disclosure risks.</p></div></details>
@@ -957,18 +957,18 @@
       <p class="lead">An interactive decision-making tool that helps an e-commerce company choose privacy-preserving technologies for each of its data flows, and decide how to implement them. Final project for ORCS 4201 Policy for Privacy Technologies (Columbia University, Fall 2026), by Junhao Che, Yi Yang and Diana Chu.</p>
       <h2>How the decision criteria were chosen</h2>
       <ul>
-        <li><b>Course material.</b> The questions mirror those asked in the homework cases. Who sees the data and whether they are trusted (central vs. local DP, Lecture 8). Whether the output is aggregate or individual (DP is for aggregates, Lecture 1, 6). How many queries are answered (reconstruction attacks, Lecture 4, 9). How high-dimensional the data is (linkage attacks on Netflix and AOL, Lecture 3, 5). Whether several parties hold the data (MPC, Lecture 13-15). Which laws apply (Lecture 17-19).</li>
+        <li><b>Known privacy failures and research.</b> Each question targets a factor that has decided real outcomes: who sees the data and whether they are trusted (central vs. local DP); whether the output is aggregate or about individuals (DP works for aggregates only); how many results are published (record-rebuilding attacks such as the 2010 Census reconstruction); how many attributes each record has (the Netflix and AOL re-identifications); whether several organizations hold the data (secure computation); and which laws apply.</li>
         <li><b>Regulations.</b> GDPR, CCPA/CPRA, COPPA and the PCI DSS industry standard decide the legal baseline and when de-identified data is outside the law.</li>
         <li><b>Industry guidance and deployments.</b> PCI tokenization guidelines, NIST key-management guidance, the 2020 Census, Apple and Google local DP, LinkedIn and Uber central DP, and federated learning at Google.</li>
       </ul>
       <h2>Three layers of protection</h2>
       <p>No single technology protects a data flow end to end: encryption does nothing for statistics that are published, and DP does nothing for a stolen database. Every recommendation card therefore combines <b>(1)</b> a legal and policy baseline, <b>(2)</b> protection of the data at rest, in transit and in use, and <b>(3)</b> protection of any output that leaves the company.</p>
-      <h2>Course takeaways built into the rules</h2>
+      <h2>Principles built into the rules</h2>
       <ul>
-        <li>Anonymization alone is never the right answer; k-anonymity is suggested only for low-dimensional releases to contract-bound recipients, and always with a warning.</li>
-        <li>DP is great for aggregate analysis and not for individual analysis. Implementation details (ε, δ, sensitivity, budget, resets) matter critically.</li>
-        <li>Encryption ensures only the intended parties see data. MPC hides inputs, but not what the output reveals, so it is combined with DP.</li>
-        <li>Compliance is necessary but not sufficient. Regulations often lag the technology, so legal notes are shown next to technical controls.</li>
+        <li>Removing or coarsening identifiers is never enough on its own. k-anonymity is suggested only for small releases to contract-bound recipients, and always with a warning.</li>
+        <li>Differential privacy is designed for aggregate analysis, not decisions about individuals. Its settings (ε, δ, sensitivity, total budget, budget resets) determine whether it actually protects anyone.</li>
+        <li>Encryption controls who can read data, not what they learn from results. Secure computation hides each party's inputs but not what the output reveals, so it is paired with DP.</li>
+        <li>Compliance is necessary but not sufficient. Regulation often lags technology, so legal notes appear next to the technical controls.</li>
       </ul>
       <h2>Limitations</h2>
       <ul>
