@@ -456,6 +456,7 @@
   function currentView() { const h = location.hash.replace('#', ''); return VIEWS.includes(h) ? h : 'advisor'; }
   function render() {
     const v = currentView();
+    closeDetail();
     document.querySelectorAll('.nav a').forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#' + v));
     const main = $('#main');
     if (v === 'advisor') main.innerHTML = viewAdvisor();
@@ -611,9 +612,9 @@
     }).join('');
   }
 
-  function techBody(r, flowId) {
+  function techBody(r, flowId, withCalc = true) {
     const t = R.technologies[r.id];
-    const isDP = ['dp_central', 'dp_synth'].includes(r.id);
+    const isDP = withCalc && ['dp_central', 'dp_synth'].includes(r.id);
     return `<div class="tech-body">
         <div class="why-box"><div class="h4">Why this is in your plan</div><ul>${r.reasons.map(x => `<li>${esc(x.because)}
           ${x.facts.length ? `<div class="facts">Because you answered: ${x.facts.map(f => `<span class="fact">${esc(f)}</span>`).join(' ')}</div>` : ''}
@@ -635,16 +636,66 @@
       </div>`;
   }
 
+  // the reason most specific to this flow: one triggered by the user's answers, if any
+  function keyReason(r) { return r.reasons.find(x => x.facts.length) || r.reasons[0]; }
+  const firstLine = v => String(v).split('\n')[0];
+
   function itemHTML(r, flowId) {
     const t = R.technologies[r.id];
+    const why = keyReason(r);
+    const p = r.params[0];
+    const todo = p ? `<b>${esc(p.key)}:</b> ${esc(firstLine(p.value))}` : esc(t.steps[0]);
     return `<details class="item">
       <summary>
         <span class="dot ${r.priority}"></span>
         <span class="item-main"><span class="item-top"><b>${esc(t.name)}</b><span class="badge ${r.priority}">${PRI_LABEL[r.priority]}</span><span class="cat">${esc(t.category)}</span></span>
           <span class="item-action">${esc(t.action || '')}</span></span>
         <span class="more">Why &amp; how</span>
-      </summary>${techBody(r, flowId)}</details>`;
+      </summary>
+      <div class="brief">
+        <div class="brief-row"><span class="brief-k">Why for you</span><span>${esc(why.because)}
+          ${why.facts.length ? `<span class="brief-facts">${why.facts.map(f => `<span class="fact">${esc(f)}</span>`).join(' ')}</span>` : ''}</span></div>
+        <div class="brief-row"><span class="brief-k">Start with</span><span>${todo}</span></div>
+        <button class="btn shiny" data-act="detail" data-flow="${flowId}" data-tech="${r.id}">✨ See full details</button>
+      </div>
+      <div class="print-full">${techBody(r, flowId, false)}</div></details>`;
   }
+
+
+  /* ---------- details pop-up ---------- */
+  let lastFocus = null;
+  function openDetail(flowId, techId) {
+    const f = state.flows.find(x => x.id === flowId);
+    if (!f) return;
+    const r = run(R, state.company, f.answers).list.find(x => x.id === techId);
+    if (!r) return;
+    const t = R.technologies[techId];
+    closeDetail();
+    lastFocus = document.activeElement;
+    const wrap = document.createElement('div');
+    wrap.className = 'modal-back';
+    wrap.id = 'detailModal';
+    wrap.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+        <div class="modal-h">
+          <div><div class="item-top"><span class="badge ${r.priority}">${PRI_LABEL[r.priority]}</span><span class="cat">${esc(t.category)} · ${esc(R.layers[t.layer].short)}</span></div>
+            <h2 id="modalTitle">${esc(t.name)}</h2><p class="muted">${esc(t.action || '')}</p></div>
+          <button class="modal-x" data-act="close-detail" aria-label="Close">×</button>
+        </div>
+        <div class="modal-body">${techBody(r, flowId)}</div>
+      </div>`;
+    document.body.appendChild(wrap);
+    document.body.classList.add('modal-open');
+    wrap.querySelectorAll('.calc').forEach(updateCalc);
+    $('.modal-x', wrap).focus();
+  }
+  function closeDetail() {
+    const m = document.getElementById('detailModal');
+    if (!m) return;
+    m.remove();
+    document.body.classList.remove('modal-open');
+    if (lastFocus && lastFocus.focus) lastFocus.focus();
+  }
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDetail(); });
 
   function flowSwitcher(current) {
     if (state.flows.length < 2) return '';
@@ -698,7 +749,6 @@
           <div class="actions no-print">
             <button class="btn small" data-act="edit" data-id="${f.id}">Edit answers</button>
             <button class="btn small" data-act="print">Print / PDF</button>
-            <button class="btn small ghost" data-act="expand" data-id="${f.id}">Open all details</button>
           </div></div>
         ${planHTML(f, res)}
       </section>
@@ -1029,6 +1079,7 @@
   }
 
   function onClick(e) {
+    if (e.target.id === 'detailModal') { closeDetail(); return; }
     if (e.target.closest('.brand')) { e.preventDefault(); go('home'); save(); location.hash = '#advisor'; render(); window.scrollTo(0, 0); return; }
     const b = e.target.closest('[data-act]');
     if (!b || b.disabled) return;
@@ -1069,7 +1120,8 @@
       case 'del':
         if (!confirm('Remove this data flow?')) return;
         state.flows = state.flows.filter(f => f.id !== id); keepScroll = true; break;
-      case 'expand': document.querySelectorAll(`#card-${id} details`).forEach(d => { d.open = true; }); return;
+      case 'detail': openDetail(b.dataset.flow, b.dataset.tech); return;
+      case 'close-detail': closeDetail(); return;
       case 'print': document.querySelectorAll('#main details').forEach(d => { d.open = true; }); window.print(); return;
       case 'md': download('privacy-plan.md', toMarkdown(), 'text/markdown'); return;
       case 'export': download('privacy-advisor-answers.json', JSON.stringify({ company: state.company, flows: state.flows }, null, 2), 'application/json'); return;

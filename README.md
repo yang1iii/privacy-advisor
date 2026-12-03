@@ -15,7 +15,7 @@ An interactive website that helps an e-commerce company choose privacy-preservin
    - Layer 2: protect the data you hold
    - Layer 3: protect what leaves the company
 
-   Each step is one line; **Why & how** shows why it was chosen (with the answers that triggered it and the rule ID), suggested parameters (ε, δ, privacy budget, k and ℓ, token design, key management, FL configuration…), how it works, and what it does not protect. DP steps include a privacy–accuracy calculator. The plan also lists "don't rely on these" technologies, plus collapsible legal notes, trust and fairness notes, and remaining risks.
+   Each step is one line. Clicking it shows a two-line summary (why it applies to you, what to start with); **✨ See full details** opens a pop-up with why it was chosen (with the answers that triggered it and the rule ID), suggested parameters (ε, δ, privacy budget, k and ℓ, token design, key management, FL configuration…), how it works, and what it does not protect. DP steps include a privacy–accuracy calculator. The plan also lists "don't rely on these" technologies, plus collapsible legal notes, trust and fairness notes, and remaining risks.
 6. **Check another data flow**, or **Compare all flows** in an overview table.
 
 Other pages:
