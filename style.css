@@ -475,3 +475,9 @@ details.reading-guide > summary { cursor:pointer; font-weight:700; color:var(--i
 details.reading-guide:not([open]) { padding-top:12px; padding-bottom:12px; }
 details.reading-guide[open] > summary { margin-bottom:4px; }
 .acc.note-social > summary { color:#8a4f7d; }
+
+.params dd { line-height: 1.55; }
+.params dd p { margin: 0 0 6px; }
+.params dd p:last-child { margin-bottom: 0; }
+.calc-intro { margin: 2px 0 10px; font-size: 13.5px; color: var(--ink-2); }
+.calc-say { grid-column: 1 / -1; margin: 0 0 4px; font-size: 14px; color: var(--ink); }

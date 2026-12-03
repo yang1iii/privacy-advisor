@@ -188,9 +188,10 @@
     },
 
     key_mgmt(a) {
+      const env = 'Use envelope encryption: each table or file has its own data key, and those data keys are themselves encrypted by a master key, like individual keys kept in a locked key box. Losing one data key exposes one dataset; the master key never leaves the key service.';
       if (a._sensitive || a.budget === 'high')
-        return 'HSM-backed keys (FIPS 140-3) through a cloud KMS or dedicated HSM; envelope encryption; master-key rotation at least yearly; dual control for key administration; separate keys per data domain (payments, customer profile, analytics).';
-      return 'Cloud KMS-managed keys with envelope encryption and automatic yearly rotation; key administrators separate from data users; separate keys per environment and data domain.';
+        return 'Keep keys in a hardware security module (HSM: tamper-resistant hardware that never reveals the keys, FIPS 140-3 certified), via a cloud KMS or a dedicated device.\n' + env + '\nRotate the master key at least yearly; require two people to approve key-administration actions; use separate keys per data domain (payments, customer profiles, analytics).';
+      return 'Use your cloud provider\'s key management service (KMS), which stores keys separately from the data and logs every use.\n' + env + '\nTurn on automatic yearly rotation; the people who administer keys should not be the people who query the data; use separate keys per environment and data domain.';
     },
 
     token_design(a) {
@@ -200,10 +201,10 @@
     },
 
     pseudo_method(a) {
-      const base = 'Replace direct identifiers with random surrogate IDs or HMAC-SHA256(secret key, ID), with the key in the KMS and the identity mapping in a separate service. ';
+      const base = 'Replace direct identifiers with random IDs, or with HMAC-SHA256(secret key, ID): a keyed hash that turns each ID into a stable code which cannot be reversed or recomputed without your secret key. Keep the key in the KMS and the ID-to-person mapping in a separate service.\n';
       if (a._external || has(a, 'purpose', 'joint'))
-        return base + 'Use a different key per recipient, so two recipients cannot join their datasets on your pseudonyms, and never send plain-hashed emails.';
-      return base + 'Analytics and training tables contain only pseudonyms.';
+        return base + 'Use a different key for each recipient, so two recipients cannot combine their datasets by matching your codes. Never send plain-hashed emails: anyone with a list of emails can hash them and match.';
+      return base + 'Analytics and training tables contain only these codes.';
     },
 
     quasi_ids(a) {
@@ -218,49 +219,63 @@
     k_value(a) {
       const sens = a._sensitive;
       const k = a._external ? 10 : 5;
-      let s = `k ≥ ${k}` + (sens ? ', ℓ ≥ 3 distinct sensitive values per group (or t-closeness, t ≤ 0.2)' : ', plus ℓ-diversity (ℓ ≥ 2) for any sensitive column') + '.';
-      if (Number(a.n) < 10000) s += ` With only ${Number(a.n).toLocaleString('en-US')} customers, expect heavy suppression; check whether the remaining data is still useful.`;
-      return s + ' No value of k gives a formal guarantee: the release still relies on the contract.';
+      let s = `k ≥ ${k}: every combination of the attributes listed above must match at least ${k} people, so each person hides in a crowd of ${k}. For example, "ZIP 100**, age 30–39, female" must describe at least ${k} customers.\n`;
+      s += sens
+        ? 'ℓ ≥ 3: each such crowd must also contain at least 3 different values of the sensitive attribute. Otherwise, if all 10 people in a crowd bought the same medication, being in the crowd reveals the purchase. (Stricter alternative: t-closeness with t ≤ 0.2, meaning each crowd\'s mix of sensitive values stays close to the overall mix.)'
+        : 'Add ℓ-diversity (ℓ ≥ 2) for any sensitive column: each crowd must contain at least 2 different values, so being in the crowd does not reveal that value.';
+      if (Number(a.n) < 10000) s += `\nWith only ${Number(a.n).toLocaleString('en-US')} customers, many rows will need to be removed to reach these crowd sizes; check whether what remains is still useful.`;
+      return s + '\nNo value of k gives a measurable guarantee: the release still relies on the contract.';
     },
 
     eps_central(a) {
-      const t = epsTier(a);
-      const err = Math.log(20) / t.pick;
-      return `ε ≈ ${t.lo}–${t.hi} per release (${t.tier}); start at ε = ${t.pick}. ` +
-        `For a count query (Δf = 1) the noise is Lap(1/ε) = Lap(${fmt(1 / t.pick)}): the error is within ±${fmt(err)} with 95% probability (ln(1/β)·Δf/ε, β = 0.05). ` +
-        `For reference: ε ≤ 1 is considered strong privacy, and most production deployments use 1–10. Lower ε means stronger privacy and more noise; use the calculator below to see the trade-off.`;
+      const t = epsTier(a), e = t.pick;
+      const err = Math.log(20) / e;
+      const big = 1000, small = 20;
+      return `Start at ε = ${e} per release (suggested range ${t.lo}–${t.hi}; ${t.tier}).\n` +
+        `What ε means: ε is a privacy dial. A lower ε adds more random noise, so it is harder to learn anything about one customer, but the numbers are less precise. Think of blurring a photo of a crowd: you can still see how big the crowd is, but you can't recognize any face.\n` +
+        `Example at ε = ${e}: if a category truly sold ${big.toLocaleString('en-US')} units this week, the published number will be within ±${fmt(err)} units of that 95% of the time, an error of about ${fmt(100 * err / big)}%. For a small merchant with ${small} sales, the same ±${fmt(err)} is an error of about ${fmt(100 * err / small)}%.\n` +
+        `What it guarantees: adding or removing any one customer changes the probability of any published result by at most a factor of ${fmt(Math.exp(e))} (e^ε), so nobody can tell with confidence whether a particular customer is in the data. For reference, ε ≤ 1 is considered strong; most production systems use 1–10.\n` +
+        `Technical detail: one customer changes a count by at most 1 (sensitivity Δf = 1), so the noise is drawn from a Laplace distribution with scale Δf/ε = ${fmt(1 / e)}; the 95% error bound is ln(20)·Δf/ε ≈ 3/ε.`;
     },
 
     delta(a) {
       const n = Math.max(1, Number(a.n) || 1);
       const d = Math.pow(10, Math.floor(Math.log10(1 / (10 * n))));
-      return `δ ≤ ${sci(d)}: it must be much smaller than 1/n = ${sci(1 / n)}. With δ = 1/n, a mechanism could publish one random customer's record and still count as DP. Laplace-based releases are pure ε-DP (δ = 0).`;
+      return `Set δ ≤ ${sci(d)}, or use δ = 0: Laplace-based releases don't need δ at all.\n` +
+        `What δ means: the small probability that the privacy guarantee fails outright. It must be far smaller than one in ${n.toLocaleString('en-US')} (one chance per customer). For example, with δ = 1/${n.toLocaleString('en-US')} a system could publish one randomly chosen customer's full record and still technically count as differentially private.\n` +
+        `Rule of thumb: δ well below 1 / (10 × number of customers).`;
     },
 
     mechanism(a) {
-      const out = ['Counts and histograms: Laplace mechanism. If each customer falls in one bucket (disjoint histogram), Δf = 1 however many buckets there are; if a customer can appear in up to c buckets, cap it at c and use Δf = c.'];
-      if (has(a, 'data', 'purchase')) out.push('Sums such as revenue: clip each customer’s contribution to a cap C (e.g. the 99th percentile of spend) and add Lap(C/ε); an unclipped sum has unbounded sensitivity. Averages: noisy sum ÷ noisy count.');
-      out.push('Top-k (best-selling categories or products): Exponential mechanism or report-noisy-max, with score = count and Δq = 1.');
-      if (has(a, 'recipients', 'merchants')) out.push("Merchant dashboards: compute each merchant's numbers from its own customers and give each dashboard its own budget. Customers who buy from many merchants appear in several dashboards, so bound how many merchants one customer can contribute to in each period.");
-      return out.join(' ');
+      const out = ['Counts and histograms (e.g. orders per category per week): add Laplace noise to each count. If each customer is counted in only one bucket, one customer can change any count by at most 1, however many buckets there are (Δf = 1). If a customer can appear in up to c buckets, cap it at c and scale the noise by c.'];
+      if (has(a, 'data', 'purchase')) out.push('Sums such as revenue: a single big spender could move the total a lot, so cap each customer\'s contribution first (e.g. at the 99th percentile of spend, say $2,000) and scale the noise to that cap. Without a cap, one customer\'s influence is unlimited and no amount of noise is enough. Averages: noisy total ÷ noisy count.');
+      out.push('Top-sellers lists (best-selling categories or products): use the Exponential mechanism or "report noisy max", which works like a noisy vote: it usually picks the true leaders but may swap items whose counts are very close.');
+      if (has(a, 'recipients', 'merchants')) out.push("Merchant dashboards: compute each merchant's numbers from its own customers only, and give each dashboard its own budget. A customer who buys from several merchants appears in several dashboards, so limit how many merchants one customer can count toward in each period.");
+      return out.join('\n');
     },
 
     budget(a) {
       const t = epsTier(a);
+      const intro = 'Treat ε like money in a budget: every release spends some, and the spending adds up for customers who appear in more than one release.\n';
       if (a.queries === 'one_time')
-        return `One release: spend the whole budget once. If it contains k separate tables that each touch the same customers, give each ε/k (basic composition: k mechanisms at ε each are kε-DP).`;
+        return intro + `One release: spend the whole budget once. If the release contains several tables about the same customers, split ε between them (e.g. 4 tables at ε/4 each), because privacy loss adds up across tables.`;
       if (a.queries === 'periodic') {
-        const year = 52 * t.pick;
-        return `Weekly releases at ε = ${t.pick} each add up to ${fmt(year)} per year if the same customers appear every week (composition). ` +
-          `Set an annual cap first (e.g. ε_year ≈ ${fmt(Math.max(t.hi * 2, 4))}) and derive the weekly ε ≈ ${fmt(Math.max(t.hi * 2, 4) / 52)}, or release monthly instead of weekly. ` +
-          `The tension between this and the per-release starting point is the real privacy–accuracy decision; a privacy-budget committee should make it explicitly. Budget 'resets' (a fresh ε every period) are sound only when each period covers different people or events (event-level privacy). Otherwise they hide a growing total, so proceed with caution and document the user-level total.`;
+        const year = 52 * t.pick, cap = Math.max(t.hi * 2, 4);
+        return intro +
+          `Example: weekly releases at ε = ${t.pick} each add up to ε = ${fmt(year)} per year for a customer who appears every week, far more than any single release suggests.\n` +
+          `Set a yearly cap first (e.g. ε ≈ ${fmt(cap)} per year) and divide it: weekly releases would get ε ≈ ${fmt(cap / 52)} each, which is very noisy, so releasing monthly (ε ≈ ${fmt(cap / 12)} each) is often the better trade-off.\n` +
+          `This tension is the real privacy–accuracy decision, so a privacy-budget owner or committee should make it explicitly. A fresh budget every period ("reset") is sound only when each period covers different customers or events. Otherwise resets hide a growing total, so document the yearly per-customer total.`;
       }
-      return `Interactive queries: fix a total budget (e.g. ε_total ≈ ${fmt(t.hi * 2)} per year), track every query with a privacy accountant and refuse queries when the budget is used up. ` +
-        `Allocate budget to teams through a privacy-budget committee that weighs business value. The best design is often to spend the budget once on a DP synthetic dataset or a fixed set of tables, which analysts can then query freely (post-processing is free).`;
+      return intro +
+        `Interactive queries: treat ε like a prepaid card. Set a yearly total (e.g. ε ≈ ${fmt(t.hi * 2)}), deduct every query automatically with a privacy accountant, and stop answering when it runs out. Allocate the budget across teams by business value.\n` +
+        `Often better: spend the budget once to create a DP synthetic dataset or a fixed set of DP tables. Analysts can then query those freely at no extra cost, because anything computed from a DP output is still DP.`;
     },
 
     eps_local(a) {
-      return 'ε ≈ 1–4 per customer per reporting period. Randomized response with two fair coins is ε = ln 3 ≈ 1.1. Limit how often a device reports, because repeated reports compose; deployments such as Apple and Google RAPPOR cap the reports per day.';
+      return 'ε ≈ 1–4 per customer per reporting period.\n' +
+        'How it works, by analogy: before answering a yes/no question such as "did you search for X?", each device flips a coin. On heads it answers truthfully; on tails it flips again and answers yes or no at random. Any single answer is deniable, but across many devices the true rate can be recovered.\n' +
+        'This two-coin scheme gives ε = ln 3 ≈ 1.1: a "yes" is at most 3 times more likely from a customer whose true answer is yes than from one whose true answer is no.\n' +
+        'Limit how often each device reports (Apple and Google cap reports per day), because every report spends privacy budget.';
     },
 
     local_n_check(a) {
@@ -268,28 +283,32 @@
       const eps = Math.log(3);
       const p = Math.exp(eps) / (1 + Math.exp(eps));
       const se = Math.sqrt(p * (1 - p)) / ((2 * p - 1) * Math.sqrt(n));
-      const msg = `With n = ${n.toLocaleString('en-US')} reports at ε = ln 3, the standard error of an estimated proportion is about ±${fmt(100 * se)} percentage points (≈ 0.87/√n).`;
+      const msg = `With ${n.toLocaleString('en-US')} reports at ε = ln 3, an estimated share (e.g. "the percentage of customers who searched for X") is accurate to about ±${fmt(100 * se)} percentage points (one standard error ≈ 0.87/√n).`;
       return n < 100000
-        ? msg + ' That is a small population for local DP: only very common values will be visible. Consider central DP with a trusted curator, or secure aggregation, instead.'
-        : msg + ' This population is large enough for frequency estimates of common values.';
+        ? msg + ' That is a small population for local DP: only very common answers will be visible. Consider central DP (if customers trust you with the data) or secure aggregation instead.'
+        : msg + ' This population is large enough to estimate how common popular answers are.';
     },
 
     eps_ml(a) {
       const strict = a._external || a._sensitive;
-      return (strict ? 'ε ≈ 1–3' : 'ε ≈ 3–8') + ' for the whole training run (user-level), with δ ≤ 1/(10n). ' +
-        'Retraining on the same customers spends budget again, so account for each retraining. Expect some accuracy loss, mostly on rare items and small groups.';
+      return (strict ? 'ε ≈ 1–3' : 'ε ≈ 3–8') + ' for the whole training run, with δ ≤ 1/(10 × number of customers).\n' +
+        'What this means: the guarantee covers each customer\'s entire history. The trained model would look almost the same whether or not that customer\'s data was included, so it cannot reveal their individual purchases.\n' +
+        'Each retraining on the same customers spends budget again, so track the total across retrainings. Expect some accuracy loss, mostly on rare items and small customer groups.';
     },
 
     mpc_threat(a) {
       const adv = has(a, 'recipients', 'advertisers');
       return (adv
-        ? 'The counterpart is an advertiser with a commercial incentive to learn your customers, so use protocols secure against malicious parties, or at least PSI-cardinality with malicious security. '
-        : 'Honest-but-curious security is acceptable if the partner is contract-bound and runs audited code; otherwise require malicious security. ') +
-        'Fix the computation in advance (e.g. weekly conversion counts per campaign), use a neutral third compute party where possible, and remember that MPC protects inputs, not outputs.';
+        ? 'The other party is an advertiser with a commercial incentive to learn about your customers, so use protocols that stay secure even if a party actively cheats ("malicious security"), or at least PSI-cardinality with malicious security.\n'
+        : '"Honest-but-curious" security (parties follow the protocol but may try to learn from what they see) is acceptable if the partner is contract-bound and runs audited code; otherwise require security against parties that actively cheat ("malicious security").\n') +
+        'Agree on the exact computation in advance (e.g. weekly conversion counts per campaign), use a neutral third compute party where possible, and remember that MPC protects the inputs, not what the output reveals.';
     },
 
     fl_config(a) {
-      return 'Sample at least a few hundred to a few thousand devices per round; use secure aggregation so the server sees only the sum; DP-FedAvg: clip each device update to norm C (around the median update norm) and add Gaussian noise to the sum (noise multiplier ~1), accounting user-level ε over the whole training (aim for single digits). Add update-norm and anomaly checks against poisoning.';
+      return 'Each training round, sample a few hundred to a few thousand devices.\n' +
+        'Use secure aggregation, which works like a sealed ballot box: the server learns only the combined update, never any single device\'s update.\n' +
+        'Cap the size of each device\'s update (clip to a norm C around the typical update size) so no single customer can steer the model, then add random noise to the combined update (noise multiplier about 1). This is DP-FedAvg.\n' +
+        'Track the total privacy loss over the whole training (aim for single-digit ε per customer), and screen for abnormally large or unusual updates to stop malicious devices poisoning the model.';
     },
 
     fl_worth(a) {
@@ -584,6 +603,14 @@
 
   const LAYER_TITLE = { 1: 'Legal basics', 2: 'Protect the data you hold', 3: 'Protect what leaves the company' };
 
+  // one paragraph per line; a short lead-in such as "What ε means:" is shown in bold
+  function paramHTML(v) {
+    return String(v).split('\n').map(line => {
+      const m = line.match(/^([^:.]{2,40}):\s(.*)$/);
+      return `<p>${m ? `<b>${esc(m[1])}:</b> ${esc(m[2])}` : esc(line)}</p>`;
+    }).join('');
+  }
+
   function techBody(r, flowId) {
     const t = R.technologies[r.id];
     const isDP = ['dp_central', 'dp_synth'].includes(r.id);
@@ -595,7 +622,7 @@
         <div class="two">
           <div><div class="h4">How it works</div><p>${esc(t.how)}</p><p class="example"><b>Example.</b> ${esc(t.example)}</p></div>
           <div><div class="h4">How to implement it</div>
-            ${r.params.length ? `<dl class="params">${r.params.map(p => `<dt>${esc(p.key)}</dt><dd>${esc(p.value)}</dd>`).join('')}</dl>` : ''}
+            ${r.params.length ? `<dl class="params">${r.params.map(p => `<dt>${esc(p.key)}</dt><dd>${paramHTML(p.value)}</dd>`).join('')}</dl>` : ''}
             <ol class="steps">${t.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol>
           </div>
         </div>
@@ -747,11 +774,11 @@
     const t = epsTier(a);
     const rel = releasesPerYear(a);
     return `<div class="calc no-print-controls" data-calc="${id}" data-eps="${t.pick}" data-rel="${rel || 0}">
-      <div class="h4">Privacy–accuracy calculator (Laplace mechanism, counts)</div>
+      <div class="h4">Privacy–accuracy calculator</div><p class="calc-intro">Move the slider to see how the privacy setting ε changes the accuracy of published counts. Lower ε = stronger privacy, more noise.</p>
       <div class="calc-grid">
-        <label>ε per release <input type="range" min="-2" max="1" step="0.01" value="${Math.log10(t.pick)}" data-role="eps"> <b data-role="epsv"></b></label>
-        <label>Smallest group reported (e.g. sales of a small merchant) <input type="number" min="1" value="50" data-role="group" class="input tiny"></label>
-        <label>Sensitivity Δf (max contribution per customer) <input type="number" min="1" value="1" data-role="sens" class="input tiny"></label>
+        <label>Privacy setting ε (per release) <input type="range" min="-2" max="1" step="0.01" value="${Math.log10(t.pick)}" data-role="eps"> <b data-role="epsv"></b></label>
+        <label>Smallest group you report (e.g. a small merchant's weekly sales) <input type="number" min="1" value="50" data-role="group" class="input tiny"></label>
+        <label>Most one customer can add to a count (Δf) <input type="number" min="1" value="1" data-role="sens" class="input tiny"></label>
       </div>
       <div class="calc-out" data-role="out"></div>
     </div>`;
@@ -765,13 +792,16 @@
     const b = sens / eps, e95 = Math.log(20) * b;
     $('[data-role=epsv]', el).textContent = fmt(eps);
     const minGroup = e95 / 0.1;
+    const lo = v => fmt(Math.max(0, v));
     $('[data-role=out]', el).innerHTML = `
-      <div class="stat"><span>Noise scale b = Δf/ε</span><b>${fmt(b)}</b></div>
-      <div class="stat"><span>95% error bound ±ln(20)·b</span><b>±${fmt(e95)}</b></div>
-      <div class="stat"><span>Relative error for a group of ${g.toLocaleString('en-US')}</span><b class="${e95 / g > 0.1 ? 'bad' : 'good'}">±${fmt(100 * e95 / g)}%</b></div>
-      <div class="stat"><span>Smallest group with ≤10% error</span><b>${fmt(minGroup)}</b></div>
-      <div class="stat"><span>Privacy loss e^ε (max change in odds of any outcome)</span><b>×${fmt(Math.exp(eps))}</b></div>
-      ${rel > 1 ? `<div class="stat"><span>Total ε over ${rel} releases/year if the same customers appear each time</span><b>${fmt(eps * rel)}</b></div>` : ''}`;
+      <p class="calc-say"><b>In plain terms:</b> at ε = ${fmt(eps)}, a true count of 1,000 is published as roughly ${lo(1000 - e95)}–${fmt(1000 + e95)}, and a group of ${g.toLocaleString('en-US')} as roughly ${lo(g - e95)}–${fmt(g + e95)} (95% of the time).
+        ${e95 / g > 0.1 ? 'Groups this small are too noisy to report on their own: merge them, use a longer time window, or raise ε for these numbers.' : 'Groups this size stay reasonably accurate.'}</p>
+      <div class="stat"><span>Typical noise size (Δf/ε)</span><b>${fmt(b)}</b></div>
+      <div class="stat"><span>95% of published counts are within</span><b>±${fmt(e95)}</b></div>
+      <div class="stat"><span>Error for a group of ${g.toLocaleString('en-US')}</span><b class="${e95 / g > 0.1 ? 'bad' : 'good'}">±${fmt(100 * e95 / g)}%</b></div>
+      <div class="stat"><span>Smallest group that stays within ±10%</span><b>${fmt(minGroup)}</b></div>
+      <div class="stat"><span>Most any one customer can change the odds of a result (e^ε)</span><b>×${fmt(Math.exp(eps))}</b></div>
+      ${rel > 1 ? `<div class="stat"><span>Yearly total ε over ${rel} releases (same customers each time)</span><b>${fmt(eps * rel)}</b></div>` : ''}`;
   }
   function initCalculators() { document.querySelectorAll('.calc').forEach(updateCalc); }
 
@@ -794,7 +824,7 @@
           const t = R.technologies[r.id];
           L.push(`- **${t.name}** (${PRI_LABEL[r.priority]})`);
           r.reasons.forEach(z => L.push(`  - Why: ${z.because}${z.facts.length ? ' — based on: ' + z.facts.join('; ') : ''} [${z.rule}]`));
-          r.params.forEach(p => L.push(`  - ${p.key}: ${p.value}`));
+          r.params.forEach(p => L.push(`  - ${p.key}: ${String(p.value).replace(/\n/g, '\n    ')}`));
           r.cautions.forEach(c => L.push(`  - Caution: ${c}`));
         });
         L.push('');
