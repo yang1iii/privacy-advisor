@@ -586,12 +586,14 @@
       <div class="eyebrow">Step 3 of 3 · Page ${state.sec + 1} of 5</div>
       <div class="flow-title"><input class="input title-input" data-flowname="${f.id}" value="${esc(f.name)}" aria-label="Data flow name"></div>
       <div class="progress">${progress}</div>
-      ${f.tpl && state.sec === 0 ? `<p class="note">We pre-filled answers for this example. Check them and change anything that does not match your situation.</p>` : ''}
+      ${f.tpl && state.sec === 0 && flowComplete(f) ? `<div class="note skip-note"><span>We pre-filled answers for this example. Look them over, or go straight to your plan and come back to adjust later.</span>
+        <button class="btn primary" data-act="to-result">These answers look right → See my plan</button></div>` : ''}
       <h2 class="sec-h"><span class="sec-letter">${sid}</span>${esc(R.sections[sid])}</h2>
       ${qs.map(q => questionHTML(q, f.answers[q.id], 'flow')).join('')}
       <div class="nav-row">
         <button class="btn ghost" data-act="prev">← Back</button>
         <span class="row-gap">${ok ? '' : '<span class="hint">Choose at least one option above</span>'}
+        ${!last && flowComplete(f) && state.sec > 0 ? '<button class="link" data-act="to-result">Skip to my plan</button>' : ''}
         <button class="btn primary" data-act="next" ${ok ? '' : 'disabled'}>${last ? 'See my privacy plan →' : 'Next →'}</button></span>
       </div>
     </section>`;
@@ -664,29 +666,36 @@
 
   /* ---------- details pop-up ---------- */
   let lastFocus = null;
-  function openDetail(flowId, techId) {
-    const f = state.flows.find(x => x.id === flowId);
-    if (!f) return;
-    const r = run(R, state.company, f.answers).list.find(x => x.id === techId);
-    if (!r) return;
-    const t = R.technologies[techId];
+  function openModal(headHTML, bodyHTML) {
     closeDetail();
     lastFocus = document.activeElement;
     const wrap = document.createElement('div');
     wrap.className = 'modal-back';
     wrap.id = 'detailModal';
     wrap.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
-        <div class="modal-h">
-          <div><div class="item-top"><span class="badge ${r.priority}">${PRI_LABEL[r.priority]}</span><span class="cat">${esc(t.category)} · ${esc(R.layers[t.layer].short)}</span></div>
-            <h2 id="modalTitle">${esc(t.name)}</h2><p class="muted">${esc(t.action || '')}</p></div>
-          <button class="modal-x" data-act="close-detail" aria-label="Close">×</button>
-        </div>
-        <div class="modal-body">${techBody(r, flowId)}</div>
+        <div class="modal-h"><div>${headHTML}</div>
+          <button class="modal-x" data-act="close-detail" aria-label="Close">×</button></div>
+        <div class="modal-body">${bodyHTML}</div>
       </div>`;
     document.body.appendChild(wrap);
     document.body.classList.add('modal-open');
     wrap.querySelectorAll('.calc').forEach(updateCalc);
     $('.modal-x', wrap).focus();
+  }
+  function openDetail(flowId, techId) {
+    const f = state.flows.find(x => x.id === flowId);
+    const r = f && run(R, state.company, f.answers).list.find(x => x.id === techId);
+    if (!r) return;
+    const t = R.technologies[techId];
+    openModal(`<div class="item-top"><span class="badge ${r.priority}">${PRI_LABEL[r.priority]}</span><span class="cat">${esc(t.category)} · ${esc(R.layers[t.layer].short)}</span></div>
+      <h2 id="modalTitle">${esc(t.name)}</h2><p class="muted">${esc(t.action || '')}</p>`, techBody(r, flowId));
+  }
+  function openWhyNot(flowId, idx) {
+    const f = state.flows.find(x => x.id === flowId);
+    const v = f && run(R, state.company, f.answers).avoid[idx];
+    if (!v) return;
+    openModal(`<div class="item-top"><span class="badge avoid">Not recommended</span></div><h2 id="modalTitle">Why not ${esc(avoidName(v))}?</h2>`,
+      `<div class="tech-body">${v.why.map(w => `<p>${esc(w)}</p>`).join('')}</div>`);
   }
   function closeDetail() {
     const m = document.getElementById('detailModal');
@@ -704,6 +713,20 @@
       <button class="tab ${current === 'overview' ? 'on' : ''}" data-act="overview">Compare all</button></div>`;
   }
 
+  const avoidName = v => v.label || (R.technologies[v.id] && R.technologies[v.id].name) || v.id;
+
+  // tabbed "More about this plan" box (all panes are shown when printing)
+  function moreBox(tabs) {
+    tabs = tabs.filter(t => t.items.length);
+    if (!tabs.length) return '';
+    return `<section class="more-box">
+      <div class="h4">More about this plan</div>
+      <div class="tabs-row no-print" role="tablist">${tabs.map((t, i) => `<button class="ptab ${i ? '' : 'on'}" role="tab" aria-selected="${!i}" data-act="pane" data-pane="${t.id}">${t.title}${t.id === 'answers' ? '' : ` <span class="count">${t.items.length}</span>`}</button>`).join('')}</div>
+      ${tabs.map((t, i) => `<div class="pane ${i ? '' : 'on'}" data-pane="${t.id}" role="tabpanel"><div class="pane-print-h">${t.title}</div>
+        ${t.intro ? `<p class="muted small">${t.intro}</p>` : ''}<ul>${t.items.join('')}</ul>${t.after || ''}</div>`).join('')}
+    </section>`;
+  }
+
   function planHTML(f, res) {
     const nReq = res.list.filter(r => r.priority === 'required').length;
     const layers = [1, 2, 3].map(L => {
@@ -713,25 +736,27 @@
         ${items.length ? items.map(r => itemHTML(r, f.id)).join('') : '<p class="muted pad">Nothing extra needed here for this flow.</p>'}
       </div>`;
     }).join('');
-    const avoid = res.avoid.length ? `<div class="box avoid-box"><div class="h4">Don't rely on these for this flow</div><ul>${res.avoid.map(v => `<li><b>${esc(v.label || (R.technologies[v.id] && R.technologies[v.id].name) || v.id)}.</b> ${esc(v.why[0])}</li>`).join('')}</ul></div>` : '';
+    const avoid = res.avoid.map((v, i) => `<div class="avoid-line"><span class="avoid-i" aria-hidden="true">⚠</span>
+        <span>Don't rely on <b>${esc(avoidName(v))}</b> for this flow.<span class="avoid-why-print"> ${v.why.map(esc).join(' ')}</span></span>
+        <button class="link" data-act="why-not" data-flow="${f.id}" data-idx="${i}">Why not?</button></div>`).join('');
     const risks = res.notes.risk.length ? `<div class="box note-risk"><div class="h4">Decide this first</div><ul>${res.notes.risk.map(n => `<li>${esc(n.text)}</li>`).join('')}</ul></div>` : '';
-    const acc = (title, items, cls) => items.length ? `<details class="acc ${cls || ''}"><summary>${title} <span class="count">${items.length}</span></summary><ul>${items.join('')}</ul></details>` : '';
     const a = res.answers;
     const answersList = R.flowQuestions.filter(q => a[q.id] !== undefined).map(q =>
       `<li><span class="muted">${esc(SHORT[q.id])}:</span> ${esc(arr(a[q.id]).map(v => q.options ? D.opt(q.id, v) : Number(v).toLocaleString('en-US')).join(', ') || '—')}</li>`);
     return `<div class="plan-summary">
         <div class="big-num">${res.list.length}</div>
-        <div><b>steps in your plan</b><span class="muted">${nReq} essential · ${res.list.length - nReq} recommended or optional. Open <i>Why &amp; how</i> on any step to see the answers and rules behind it, implementation guidance, and its limitations.</span></div>
+        <div><b>steps in your plan</b><span class="muted">${nReq} essential · ${res.list.length - nReq} recommended or optional. Click any step for a short summary; <i>See full details</i> shows the reasons, implementation guidance and limitations.</span></div>
       </div>
       <details class="reading-guide"><summary>How to read this plan</summary><p><strong>Essential</strong> identifies a baseline selected by the tool; <strong>Recommended</strong> means a strong fit for this flow; <strong>Consider</strong> identifies an option to evaluate. These labels are decision-support priorities, not a legal determination. Check the assumptions and involve your privacy and security teams before implementation.</p><a href="#technologies">Explore the technology guide</a> · <a href="#rules">Inspect the decision rules</a></details>
       ${risks}
       ${layers}
       ${avoid}
-      ${acc('Legal notes', res.notes.legal.map(n => `<li>${esc(n.text)}</li>`), 'note-legal')}
-      ${acc('Trust, fairness and transparency', res.notes.social.map(n => `<li>${esc(n.text)}</li>`), 'note-social')}
-      ${acc('What this plan does not protect against', res.residual.map(r => `<li>${esc(r.text)} <span class="muted">(${esc(R.technologies[r.tech].name)})</span></li>`))}
-      ${acc('Your answers', answersList)}
-      <p class="fired">Rules applied: ${res.fired.join(', ')}</p>`;
+      ${moreBox([
+        { id: 'legal', title: 'Legal notes', items: res.notes.legal.map(n => `<li>${esc(n.text)}</li>`) },
+        { id: 'social', title: 'Trust & fairness', items: res.notes.social.map(n => `<li>${esc(n.text)}</li>`) },
+        { id: 'gaps', title: 'Not covered', intro: 'Even with every step in place, these risks remain:', items: res.residual.map(r => `<li>${esc(r.text)} <span class="muted">(${esc(R.technologies[r.tech].name)})</span></li>`) },
+        { id: 'answers', title: 'Your answers', items: answersList, after: `<p class="fired">Rules applied: ${res.fired.join(', ')}</p>` }
+      ])}`;
   }
 
   function screenResult() {
@@ -1115,12 +1140,20 @@
         if (state.sec > 0) state.sec--; else go(flowComplete(activeFlow()) ? 'result' : 'pick');
         break;
       case 'view': go('result', { active: id }); break;
+      case 'to-result': go('result'); break;
       case 'overview': go('overview'); break;
       case 'edit': go('q', { active: id, sec: 0 }); break;
       case 'del':
         if (!confirm('Remove this data flow?')) return;
         state.flows = state.flows.filter(f => f.id !== id); keepScroll = true; break;
       case 'detail': openDetail(b.dataset.flow, b.dataset.tech); return;
+      case 'why-not': openWhyNot(b.dataset.flow, Number(b.dataset.idx)); return;
+      case 'pane': {
+        const box = b.closest('.more-box');
+        box.querySelectorAll('.ptab').forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-selected', on); });
+        box.querySelectorAll('.pane').forEach(x => x.classList.toggle('on', x.dataset.pane === b.dataset.pane));
+        return;
+      }
       case 'close-detail': closeDetail(); return;
       case 'print': document.querySelectorAll('#main details').forEach(d => { d.open = true; }); window.print(); return;
       case 'md': download('privacy-plan.md', toMarkdown(), 'text/markdown'); return;
