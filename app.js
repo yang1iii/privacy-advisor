@@ -443,7 +443,7 @@
     if (v === 'technologies') main.innerHTML = viewTechnologies();
     if (v === 'rules') main.innerHTML = viewRules();
     if (v === 'flowchart') { main.innerHTML = viewFlowchart(); renderMermaid(); }
-    if (v === 'about') main.innerHTML = viewAbout();
+    if (v === 'about') main.innerHTML = stripLec(viewAbout());
     if (v === 'advisor' && state.screen === 'result') initCalculators();
   }
 
@@ -867,7 +867,7 @@
       <p class="muted small">Derived variables: ${Object.entries(DERIVED_LABEL).map(([k, v]) => `<code>${k}</code> = ${esc(v)}`).join('; ')}.</p></section>
       <section class="panel"><h2>Appendix B · Decision-rule table (${R.rules.length} rules)</h2>
       <table class="rtable"><thead><tr><th>ID</th><th>When</th><th>Then</th><th>Reason</th><th>Source</th></tr></thead><tbody>
-      ${R.rules.map(r => `<tr><td><b>${r.id}</b><div class="muted small">${esc(r.group)}</div></td><td>${esc(D.describe(r.when))}</td><td>${r.then.map(effectText).join('<br>')}</td><td>${esc(r.because)}</td><td class="small">${esc(r.source)}</td></tr>`).join('')}
+      ${R.rules.map(r => `<tr><td><b>${r.id}</b><div class="muted small">${esc(r.group)}</div></td><td>${esc(D.describe(r.when))}</td><td>${r.then.map(effectText).join('<br>')}</td><td>${esc(r.because)}</td><td class="small">${esc(r.source || '—')}</td></tr>`).join('')}
       </tbody></table></section>`;
   }
 
@@ -1109,8 +1109,7 @@
   window.addEventListener('afterprint', () => { closedBeforePrint.forEach(d => { d.open = false; }); });
 
 
-  /* Course lecture citations stay in rules.json (rule "source" fields, for the
-     paper's appendix) but are not shown in the advisor's text. */
+  /* Course lecture citations stay in rules.json but are not shown on the site. */
   const LEC = String.raw`Lectures?\s+\d+(?:\s*(?:[-–,]|and)\s*\d+)*`;
   function stripLec(t) {
     if (typeof t !== 'string' || !/Lecture/.test(t)) return t;
@@ -1125,7 +1124,7 @@
   function stripLecturesDeep(o, key) {
     if (Array.isArray(o)) return o.map(x => stripLecturesDeep(x, key)).filter(x => x !== '');
     if (o && typeof o === 'object') {
-      Object.keys(o).forEach(k => { if (k !== 'source') o[k] = stripLecturesDeep(o[k], k); });
+      Object.keys(o).forEach(k => { o[k] = stripLecturesDeep(o[k], k); });
       return o;
     }
     if (key === 'sources' && /^\s*Lectures?\s/.test(o)) return '';  // course-only citation
