@@ -477,10 +477,11 @@
           <button class="link" data-act="reset">Start over</button>
         </div></section>` : '';
     return `<section class="hero">
-        <h1>Find the right privacy protections for your e-commerce data</h1>
+        <div class="hero-kicker"><span></span> A practical guide to privacy</div>
+        <h1>Better privacy starts with <em>better decisions.</em></h1>
         <p class="lead">Answer a few questions about one way your company uses customer data. You get a short, prioritized privacy plan, with the reasons for each step and how to implement it.</p>
         <div class="hero-actions">
-          <button class="btn primary big" data-act="start">${state.flows.length ? 'Check a new data flow' : 'Start'} →</button>
+          <button class="btn primary big" data-act="start">${state.flows.length ? 'Check a new data flow' : 'Start your assessment'}</button>
           <button class="btn big" data-act="case">See an example (LumaMart)</button>
         </div>
         <ol class="how">
@@ -496,10 +497,10 @@
     const name = `${scope}:${q.id}`;
     let input;
     if (q.type === 'text' || q.type === 'number') {
-      input = `<input class="input" type="${q.type}" ${q.min !== undefined ? `min="${q.min}"` : ''} data-q="${q.id}" data-scope="${scope}" value="${esc(val)}" placeholder="${q.type === 'number' ? 'e.g. 100000' : 'Optional'}">`;
+      input = `<input class="input" type="${q.type}" ${q.min !== undefined ? `min="${q.min}"` : ''} data-q="${q.id}" data-scope="${scope}" aria-labelledby="label-${esc(name)}" value="${esc(val)}" placeholder="${q.type === 'number' ? 'e.g. 100000' : 'Optional'}">`;
     } else {
       const multi = q.type === 'multi';
-      input = `<div class="chips" role="${multi ? 'group' : 'radiogroup'}">${q.options.map(o => {
+      input = `<div class="chips" role="${multi ? 'group' : 'radiogroup'}" aria-labelledby="label-${esc(name)}">${q.options.map(o => {
         const on = multi ? arr(val).includes(o.v) : val === o.v;
         return `<label class="chip ${on ? 'on' : ''}">
           <input type="${multi ? 'checkbox' : 'radio'}" name="${esc(name)}" data-q="${q.id}" data-scope="${scope}" value="${esc(o.v)}" ${on ? 'checked' : ''}>
@@ -508,7 +509,7 @@
       }).join('')}</div>`;
     }
     return `<div class="q">
-      <div class="q-label">${esc(q.label)}${q.type === 'multi' ? ' <span class="muted">(choose all that apply)</span>' : ''}</div>
+      <div class="q-label" id="label-${esc(name)}">${esc(q.label)}${q.type === 'multi' ? ' <span class="muted">(choose all that apply)</span>' : ''}</div>
       ${input}
       ${q.help ? `<details class="help"><summary>Why we ask</summary><p>${esc(q.help)}</p></details>` : ''}
     </div>`;
@@ -559,7 +560,7 @@
     const qs = R.flowQuestions.filter(q => q.section === sid && (!q.showIf || test(q.showIf, a)));
     const ok = sectionOk(f, sid);
     const last = state.sec === SECS.length - 1;
-    const progress = SECS.map((s, i) => `<button class="seg ${i === state.sec ? 'on' : ''} ${i < state.sec ? 'done' : ''}" data-act="sec" data-sec="${i}">
+    const progress = SECS.map((s, i) => `<button class="seg ${i === state.sec ? 'on' : ''} ${i < state.sec ? 'done' : ''}" data-act="sec" data-sec="${i}" ${i === state.sec ? 'aria-current="step"' : ''}>
       <span class="seg-bar"></span><span class="seg-l">${s} · ${esc(R.sections[s])}</span></button>`).join('');
     return `<section class="panel narrow">
       <div class="eyebrow">Step 3 of 3 · Page ${state.sec + 1} of 5</div>
@@ -614,7 +615,7 @@
         <span class="dot ${r.priority}"></span>
         <span class="item-main"><span class="item-top"><b>${esc(t.name)}</b><span class="badge ${r.priority}">${PRI_LABEL[r.priority]}</span><span class="cat">${esc(t.category)}</span></span>
           <span class="item-action">${esc(t.action || '')}</span></span>
-        <span class="more">Details</span>
+        <span class="more">Why &amp; how</span>
       </summary>${techBody(r, flowId)}</details>`;
   }
 
@@ -642,8 +643,9 @@
       `<li><span class="muted">${esc(SHORT[q.id])}:</span> ${esc(arr(a[q.id]).map(v => q.options ? D.opt(q.id, v) : Number(v).toLocaleString('en-US')).join(', ') || '—')}</li>`);
     return `<div class="plan-summary">
         <div class="big-num">${res.list.length}</div>
-        <div><b>steps in your plan</b><span class="muted">${nReq} essential · ${res.list.length - nReq} recommended or optional. Open <i>Details</i> on any step for the reasons, parameters and implementation guidance.</span></div>
+        <div><b>steps in your plan</b><span class="muted">${nReq} essential · ${res.list.length - nReq} recommended or optional. Open <i>Why &amp; how</i> on any step to see the answers and rules behind it, implementation guidance, and its limitations.</span></div>
       </div>
+      <details class="reading-guide"><summary>How to read this plan</summary><p><strong>Essential</strong> identifies a baseline selected by the tool; <strong>Recommended</strong> means a strong fit for this flow; <strong>Consider</strong> identifies an option to evaluate. These labels are decision-support priorities, not a legal determination. Check the assumptions and involve your privacy and security teams before implementation.</p><a href="#technologies">Explore the technology guide</a> · <a href="#rules">Inspect the decision rules</a></details>
       ${risks}
       ${layers}
       ${avoid}
@@ -817,13 +819,26 @@
   }
 
   /* ---------- reference views ---------- */
+  const GUIDE_INTRO = {
+    'Law & policy': 'Governance defines the purposes, responsibilities and rights surrounding a flow. These controls work alongside technical safeguards and depend on the applicable jurisdiction and facts.',
+    'Cryptography': 'Cryptographic techniques control what parties can see or compute. Their guarantees depend on the protocol, implementation, keys and trust assumptions.',
+    'Cryptography & security': 'Access controls limit who can use data; audit logs help investigate use. Neither makes authorized access harmless.',
+    'Anonymization': 'Removing names alone does not prevent linkage using other attributes. Generalization and related techniques reduce some disclosure risks, but the protection depends on the data and recipient.',
+    'Differential privacy': 'Differential privacy bounds how much an output distribution can change when one person’s data changes. Privacy parameters and cumulative releases matter, as does the accuracy cost of added noise.',
+    'Additional technology': 'Tokenization replaces sensitive values with substitutes, while federated learning moves model updates rather than raw training data. Neither is automatically anonymous.'
+  };
+
   function viewTechnologies() {
     const cats = {};
     Object.entries(R.technologies).forEach(([id, t]) => { (cats[t.category] = cats[t.category] || []).push([id, t]); });
-    return `<section class="panel"><h1>Technologies covered</h1>
+    return `<section class="panel guide-intro"><div class="eyebrow">Supporting documentation</div><h1>Understand your privacy plan</h1>
       <p class="lead">All four course topics (anonymization, differential privacy, cryptography, law and policy) plus two additional technologies from our own research: <b>tokenization</b> and <b>federated learning</b>. Each one is a category of techniques with its own implementation decisions.</p>
+      <div class="guide-steps"><div><b>1. Describe the flow</b><span>Identify what data you use, why, and who receives it.</span></div><div><b>2. Review the plan</b><span>Rules match your answers to safeguards and explain the trade-offs.</span></div><div><b>3. Make a decision</b><span>Check implementation details, residual risks and obligations with your team.</span></div></div>
+      <div class="reading-guide"><b>Why recommendations differ</b><p>A payment flow may need tokenization to reduce exposure of card numbers, while a shared aggregate dashboard may need differential privacy to limit what statistics reveal. A control protects a particular stage of the flow; combining controls is often necessary.</p><p>For example, encryption protects data in transit or storage, but a person authorized to decrypt it can still see it. Differential privacy instead limits the influence of one person on a statistical release; it does not secure the underlying database.</p></div>
+      <details class="technical-primer"><summary>Technical background: what a privacy guarantee means</summary><div><p>For differential privacy, compare two neighboring datasets that differ in one person's contribution. An (ε, δ)-differentially private mechanism bounds the probability of any output on one dataset by e<sup>ε</sup> times its probability on the other, plus δ. Smaller ε generally means a stronger bound; δ allows a small failure probability. The guarantee depends on defining a person’s contribution and bounding its sensitivity.</p><p>For a count with sensitivity 1, the Laplace mechanism adds noise with scale 1/ε. Releasing many answers consumes privacy budget through composition; repeated releases cannot be treated as independent free disclosures. Noise may make small-group statistics unreliable, so check utility and subgroup impacts before release.</p><p>By contrast, k-anonymity groups records so each combination of selected quasi-identifiers appears at least k times. This does not by itself prevent inference when people in a group share a sensitive value, or protect against attributes omitted from the model. Encryption and tokenization address access to data, while anonymization and differential privacy address different disclosure risks.</p></div></details>
+      <h2>Explore the technologies</h2><p class="muted">Choose a topic, then open a technology for its technical explanation, example, implementation steps and limitations.</p>
       <div class="toc">${Object.keys(cats).map(c => `<a href="#technologies" data-act="scroll" data-target="cat-${esc(c.replace(/\W+/g, '-'))}">${esc(c)}</a>`).join('')}</div></section>
-      ${Object.entries(cats).map(([c, list]) => `<section class="panel" id="cat-${esc(c.replace(/\W+/g, '-'))}"><h2>${esc(c)}</h2>
+      ${Object.entries(cats).map(([c, list]) => `<section class="panel" id="cat-${esc(c.replace(/\W+/g, '-'))}"><div class="eyebrow">Technology family</div><h2>${esc(c)}</h2><p class="category-intro">${esc(GUIDE_INTRO[c] || 'Explore the controls in this family.')}</p>
         ${list.map(([id, t]) => `<details class="tech"><summary><span class="tname">${esc(t.name)}</span><span class="cat">${esc(R.layers[t.layer].short)}</span></summary>
           <div class="tech-body"><div class="two"><div><div class="h4">How it works</div><p>${esc(t.how)}</p><p class="example"><b>Example.</b> ${esc(t.example)}</p></div>
           <div><div class="h4">Implementation steps</div><ol class="steps">${t.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol></div></div>
@@ -877,8 +892,8 @@
   IDS -- yes --> PS["Pseudonymize: keyed HMAC<br/>still personal data"]
   IDS -- no --> NEXT
   PS --> NEXT(["Continue to Layer 3 (Part 2)"])
-  classDef l1 fill:#eef2ff,stroke:#4f46e5,color:#1e1b4b
-  classDef l2 fill:#ecfeff,stroke:#0e7490,color:#083344
+  classDef l1 fill:#eff2f8,stroke:#4b5f86,color:#1c2740
+  classDef l2 fill:#eaf5f6,stroke:#2b7c87,color:#0f3a40
   classDef dec fill:#fff,stroke:#64748b,color:#0f172a
   class L1,GD,OPT,COP l1
   class L2,TOK,PS l2
@@ -912,7 +927,7 @@
   SPLIT --> OUT
   OPS --> OUT
   PER --> OUT
-  classDef l3 fill:#f0fdf4,stroke:#15803d,color:#052e16
+  classDef l3 fill:#ebf6ef,stroke:#1f7a4d,color:#0b3320
   classDef dec fill:#fff,stroke:#64748b,color:#0f172a
   class CDP,LDP,KA,SYN,FL,SGD,JT,PER,OPS l3
   class L3,TR,RD,ML,CHK dec`;
