@@ -228,13 +228,13 @@
       const err = Math.log(20) / t.pick;
       return `ε ≈ ${t.lo}–${t.hi} per release (${t.tier}); start at ε = ${t.pick}. ` +
         `For a count query (Δf = 1) the noise is Lap(1/ε) = Lap(${fmt(1 / t.pick)}): the error is within ±${fmt(err)} with 95% probability (ln(1/β)·Δf/ε, β = 0.05). ` +
-        `Context: theory suggests ε ≤ 1; deployments use 1-10; smaller ε means stronger privacy and more noise (Lecture 6, 8). Tune with the calculator below.`;
+        `Context: theory suggests ε ≤ 1; deployments use 1-10; smaller ε means stronger privacy and more noise. Tune with the calculator below.`;
     },
 
     delta(a) {
       const n = Math.max(1, Number(a.n) || 1);
       const d = Math.pow(10, Math.floor(Math.log10(1 / (10 * n))));
-      return `δ ≤ ${sci(d)}: it must be much smaller than 1/n = ${sci(1 / n)}. With δ = 1/n, a mechanism could publish one random customer's record and still count as DP (Lecture 6). Laplace-based releases are pure ε-DP (δ = 0).`;
+      return `δ ≤ ${sci(d)}: it must be much smaller than 1/n = ${sci(1 / n)}. With δ = 1/n, a mechanism could publish one random customer's record and still count as DP. Laplace-based releases are pure ε-DP (δ = 0).`;
     },
 
     mechanism(a) {
@@ -256,11 +256,11 @@
           `The tension between this and the per-release starting point is the real privacy–accuracy decision; a privacy-budget committee should make it explicitly. Budget 'resets' (a fresh ε every period) are sound only when each period covers different people or events (event-level privacy). Otherwise they hide a growing total, so proceed with caution and document the user-level total.`;
       }
       return `Interactive queries: fix a total budget (e.g. ε_total ≈ ${fmt(t.hi * 2)} per year), track every query with a privacy accountant and refuse queries when the budget is used up. ` +
-        `Allocate budget to teams through a privacy-budget committee that weighs business value (Lecture 8). The best design is often to spend the budget once on a DP synthetic dataset or a fixed set of tables, which analysts can then query freely (post-processing is free).`;
+        `Allocate budget to teams through a privacy-budget committee that weighs business value. The best design is often to spend the budget once on a DP synthetic dataset or a fixed set of tables, which analysts can then query freely (post-processing is free).`;
     },
 
     eps_local(a) {
-      return 'ε ≈ 1–4 per customer per reporting period. Randomized response with two fair coins is ε = ln 3 ≈ 1.1 (Lecture 6). Limit how often a device reports, because repeated reports compose; deployments such as Apple and Google RAPPOR cap the reports per day.';
+      return 'ε ≈ 1–4 per customer per reporting period. Randomized response with two fair coins is ε = ln 3 ≈ 1.1. Limit how often a device reports, because repeated reports compose; deployments such as Apple and Google RAPPOR cap the reports per day.';
     },
 
     local_n_check(a) {
@@ -604,7 +604,7 @@
           <div><div class="h4 ok">Protects against</div><ul>${t.protects.map(s => `<li>${esc(s)}</li>`).join('')}</ul></div>
           <div><div class="h4 no">Does not protect against</div><ul>${t.notProtects.map(s => `<li>${esc(s)}</li>`).join('')}</ul></div>
         </div>
-        <div class="sources">Sources: ${t.sources.map(esc).join('; ')}</div>
+        ${t.sources.length ? `<div class="sources">Sources: ${t.sources.map(esc).join('; ')}</div>` : ''}
       </div>`;
   }
 
@@ -844,7 +844,7 @@
           <div><div class="h4">Implementation steps</div><ol class="steps">${t.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol></div></div>
           <div class="two small"><div><div class="h4 ok">Protects against</div><ul>${t.protects.map(s => `<li>${esc(s)}</li>`).join('')}</ul></div>
           <div><div class="h4 no">Does not protect against</div><ul>${t.notProtects.map(s => `<li>${esc(s)}</li>`).join('')}</ul></div></div>
-          <div class="sources">Sources: ${t.sources.map(esc).join('; ')}</div></div></details>`).join('')}</section>`).join('')}`;
+          ${t.sources.length ? `<div class="sources">Sources: ${t.sources.map(esc).join('; ')}</div>` : ''}</div></details>`).join('')}</section>`).join('')}`;
   }
 
   function effectText(e) {
@@ -1108,12 +1108,37 @@
   });
   window.addEventListener('afterprint', () => { closedBeforePrint.forEach(d => { d.open = false; }); });
 
+
+  /* Course lecture citations stay in rules.json (rule "source" fields, for the
+     paper's appendix) but are not shown in the advisor's text. */
+  const LEC = String.raw`Lectures?\s+\d+(?:\s*(?:[-–,]|and)\s*\d+)*`;
+  function stripLec(t) {
+    if (typeof t !== 'string' || !/Lecture/.test(t)) return t;
+    if (new RegExp(String.raw`^${LEC}$`).test(t.trim())) return '';
+    return t
+      .replace(new RegExp(String.raw`^${LEC}\s*\(([^)]*)\)$`), '$1')
+      .replace(new RegExp(String.raw`\s*\(\s*${LEC}\s*\)`, 'g'), '')
+      .replace(new RegExp(String.raw`\s*[,;]\s*${LEC}(?=\s*[);.]|\s*$)`, 'g'), '')
+      .replace(new RegExp(String.raw`${LEC}\s*[,;]\s*(?!\d)`, 'g'), '')
+      .trim();
+  }
+  function stripLecturesDeep(o, key) {
+    if (Array.isArray(o)) return o.map(x => stripLecturesDeep(x, key)).filter(x => x !== '');
+    if (o && typeof o === 'object') {
+      Object.keys(o).forEach(k => { if (k !== 'source') o[k] = stripLecturesDeep(o[k], k); });
+      return o;
+    }
+    if (key === 'sources' && /^\s*Lectures?\s/.test(o)) return '';  // course-only citation
+    return stripLec(o);
+  }
+
   async function boot() {
     const main = $('#main');
     try {
       const [r, s] = await Promise.all([fetch('rules.json'), fetch('scenarios.json')]);
       if (!r.ok || !s.ok) throw new Error('HTTP ' + r.status + '/' + s.status);
       R = await r.json(); S = await s.json();
+      stripLecturesDeep(R); stripLecturesDeep(S);
     } catch (err) {
       main.innerHTML = `<section class="panel"><h2>Could not load the rule files</h2>
         <p>The browser blocked loading <code>rules.json</code> (${esc(err.message)}). Opening <code>index.html</code> directly from disk does not allow this.</p>
